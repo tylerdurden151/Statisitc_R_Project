@@ -1,0 +1,52 @@
+---
+title: "Project"
+author: "Tim Eckart"
+date: "2026-08-03"
+output:
+  html_document:
+    theme: readable
+    toc: true
+    highlight: zenburn
+  pdf_document:
+    toc: true
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Project
+
+
+```{r Prelimiary_MLR}
+library(data.table)
+library(readr)
+#Per schema file
+vm_cols = c("vm_id", "subscription_id", "deployment_id", "timestamp_vm_created",
+            "timestamp_vm_deleted", "max_cpu", "avg_cpu", "p95_max_cpu", "vm_category",
+            "vm_virtual_core_count_bucket", "vm_memory_gb_bucket")
+
+azure_vm_raw = read_csv("trace_data_vmtable_vmtable.csv", col_names = vm_cols, 
+                        col_types = cols(vm_virtual_core_count_bucket = col_character(),
+                                         vm_memory_gb_bucket = col_character())) 
+
+deployments = read_csv("trace_data_deployments_deployments.csv", 
+                       col_names = c("deployment_id", "deployment_size"))
+
+subscriptions = read_csv("trace_data_subscriptions_subscriptions.csv", 
+                         col_names = c("subscription_id", "timestamp_first_vm",
+                                       "count_vm_created"))
+
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.

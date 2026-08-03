@@ -1,4 +1,5 @@
-.Rproj.user
-.Rhistory
-.RData
-.Ruserdata
+*.csv
+*.csv.gz
+*.zip
+*.parquet
+*.rds
