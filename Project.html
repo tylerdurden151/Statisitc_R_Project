@@ -452,6 +452,8 @@ Data Overview</a>
 <li><a href="#dataset" id="toc-dataset">Dataset</a></li>
 </ul></li>
 <li><a href="#data-cleaning" id="toc-data-cleaning">Data-cleaning</a></li>
+<li><a href="#exploratory-data-analysis-eda." id="toc-exploratory-data-analysis-eda.">Exploratory Data Analysis
+(EDA).</a></li>
 <li><a href="#reference" id="toc-reference">Reference</a></li>
 </ul></li>
 </ul>
@@ -788,6 +790,9 @@ from the repository’s schema file.</li>
 <h2>Data-cleaning</h2>
 <p><strong>2. Clean the data as necessary.</strong> Take care of missing
 values, NA, errors, etc.</p>
+<p>According to GeeksforGeeks(2026), the next step in data cleaning is
+to confirm that the dataset was imported correctly and to inspect its
+structure for variables or data-type corrections. .</p>
 <p>This is the original data collected from sources like CSV files,
 Excel sheets, databases, APIs or surveys. It often contains issues such
 as:</p>
@@ -800,7 +805,7 @@ as:</p>
 </ul>
 <p>At this stage, the data is unclean and not ready for analysis.
 (GeeksforGeeks, 2026)</p>
-<p><strong>Missing (NA) values</strong></p>
+<p><strong>Missing (NA) values:</strong></p>
 <ul>
 <li>In order to check if there are any missing values or N/As, we can
 count the total of these values:</li>
@@ -824,12 +829,13 @@ count the total of these values:</li>
 <div class="sourceCode" id="cb26"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" tabindex="-1"></a><span class="fu">colSums</span>(<span class="fu">is.na</span>(subscriptions))</span></code></pre></div>
 <pre><code>##    subscription_id timestamp_first_vm   count_vm_created 
 ##                  0                  0                  0</code></pre>
-<p><strong>Incorrect data types</strong></p>
 <ul>
-<li>According to GeeksforGeeks(2026), the next step in data cleaning is
-to confirm that the dataset was imported correctly and to inspect its
-structure for variables or data-type corrections.</li>
+<li>No missing values were found in any of the datasets. Therefore, no
+missing-data treatment is necessary.</li>
 </ul>
+<p><strong>Incorrect data types:</strong></p>
+<p>Mismatched formats, such as text stored in numeric fields, can cause
+calculation errors and analysis failures.</p>
 <div class="sourceCode" id="cb28"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" tabindex="-1"></a><span class="fu">str</span>(azure_vm_table)</span></code></pre></div>
 <pre><code>## spc_tbl_ [2,695,548 × 11] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ vm_id                       : chr [1:2695548] &quot;71fJw0x+SDRdAxKPwLyHZhTgQpYw2afS6tjJhfT6kHnmLH54/rl2etJKUpSFKoTB&quot; &quot;rKggHO/04j31UFy65mDTwtjdMQL/G03xWfl3xGeiilB4/W6gnWiD99ZhAo++QEVR&quot; &quot;YrR8gPtBmfNaOdnNEW5If1SdTqQgGQHEnLHGPjySt53bKWsIlS26Phl9Uf5VHiso&quot; &quot;xzQ++JF1UAkh70CDhmzkiOo+DQn+E2TLErCFKEmSswv1plXUxMIY6LUBGGvHU6et&quot; ...
@@ -857,7 +863,7 @@ structure for variables or data-type corrections.</li>
 ##   ..   vm_virtual_core_count_bucket = col_character(),
 ##   ..   vm_memory_gb_bucket = col_character()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8a23f4200&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5a0&gt;</code></pre>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">str</span>(deployments)</span></code></pre></div>
 <pre><code>## spc_tbl_ [33,205 × 2] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ deployment_id  : chr [1:33205] &quot;+EZ/AWPlMyGxKY9bSsXYV+nf3hgJLlR7kNJPNNJDerKjM3P3NIjsmoIBcySwoQwPj8fnC+cxTPRCj5oX6YlU0g==&quot; &quot;+ZraIDUNaWYDZMBiBtZm7xSjr+j3zcHGjup1+wyKxHF+kd4ZJ+xGh63XP9xhIFdDOZvgjrAcbXKKX4XyO6UTew==&quot; &quot;/+3IQ9csEUWlX/OR5lHSiUh+EH54WfI9nfpjniqCk/cQigWzRjzDzKD/f63+HMV5G0VDHlis8CuqAm+LSF6eYQ==&quot; &quot;/5mEvsIGOul7DM6xGef5rE1u0TZg4N7dkSmotRO1D87M8iJcI5/b0hP5ix1pNNBrlGjo5V65yplgIyB+cNSOwg==&quot; ...
@@ -867,7 +873,7 @@ structure for variables or data-type corrections.</li>
 ##   ..   deployment_id = col_character(),
 ##   ..   deployment_size = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8a23f4210&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5b0&gt;</code></pre>
 <div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">str</span>(subscriptions)</span></code></pre></div>
 <pre><code>## spc_tbl_ [6,687 × 3] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ subscription_id   : chr [1:6687] &quot;/YdjZT4MloSQErgc+pr6xPdxhPDK2DdCHz3v1uYvb+RQPbwdjOnjqeC5cgPPyFT2&quot; &quot;1owRC8fAiTkftDDmemUYdXtzzmnuOoKN1keoqCE0SkllaUvtc8yDMIA7uUAEYACL&quot; &quot;1wYls1fw1ahqoRuYgqTwW1CWwFCA+GhM8bUdE2ZnE3QEUiZrNY5s8obF9J97T2/z&quot; &quot;37GxzuLNVu9neuiSXk/RMGqW2vCOIkF0aSGdIdR5QaMqSjE5/dRPNC/0qrcCYmo0&quot; ...
@@ -879,8 +885,90 @@ structure for variables or data-type corrections.</li>
 ##   ..   timestamp_first_vm = col_double(),
 ##   ..   count_vm_created = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8a23f4220&gt;</code></pre>
-<p><strong>Step 3</strong></p>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5e0&gt;</code></pre>
+<ul>
+<li>All columns were imported with their intended types–CPU metrics and
+time stamps as numeric, and the core-count bucket and memory columns as
+character–so they will be treated as categorical factor in the
+model.</li>
+</ul>
+<p><strong>Duplicate rows:</strong></p>
+<p>Next we will verify if there are any repeated entries can be
+overrepresent some observations and ultimately lead to skewed
+results.</p>
+<div class="sourceCode" id="cb34"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(azure_vm_table))</span></code></pre></div>
+<pre><code>## [1] 0</code></pre>
+<div class="sourceCode" id="cb36"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(deployments))</span></code></pre></div>
+<pre><code>## [1] 0</code></pre>
+<div class="sourceCode" id="cb38"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(subscriptions))</span></code></pre></div>
+<pre><code>## [1] 0</code></pre>
+<ul>
+<li>No duplicate rows were found in any of the datasets. Therefore no
+observations need to be removed.</li>
+</ul>
+<p><strong>Spelling and typographical errors:</strong></p>
+<p>Text field errors can result in categorical data that is incorrectly
+grouped, classified, or interpreted. We will need to place the
+categorical predictors into a table to review if there are any spelling
+or typographical errors.</p>
+<div class="sourceCode" id="cb40"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" tabindex="-1"></a><span class="fu">table</span>(azure_vm_table<span class="sc">$</span>vm_category)</span></code></pre></div>
+<pre><code>## 
+## Delay-insensitive       Interactive           Unknown 
+##            159615             78478           2457455</code></pre>
+<div class="sourceCode" id="cb42"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" tabindex="-1"></a><span class="fu">table</span>(azure_vm_table<span class="sc">$</span>vm_virtual_core_count_bucket)</span></code></pre></div>
+<pre><code>## 
+##     &gt;24       2      24       4       8 
+##   10923 1586588   80501  823893  193643</code></pre>
+<div class="sourceCode" id="cb44"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" tabindex="-1"></a><span class="fu">table</span>(azure_vm_table<span class="sc">$</span>vm_memory_gb_bucket)</span></code></pre></div>
+<pre><code>## 
+##     &gt;64       2      32       4      64       8 
+##   10923  326044  846387  413201   84061 1014932</code></pre>
+<ul>
+<li>All of the categorical predictors contained clean, no misspelling,
+stray white space, or junk categories.</li>
+</ul>
+<p><strong>Outliers and anomalies:</strong></p>
+<p>These checks target impossible values–CPU outside of 0-100 or
+deletion before creation. Extremely high or low values might affect
+model performance and skew statistical measurements.</p>
+<div class="sourceCode" id="cb46"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" tabindex="-1"></a><span class="co"># Range check</span></span>
+<span id="cb46-2"><a href="#cb46-2" tabindex="-1"></a>range_check <span class="ot">=</span> <span class="fu">c</span>(<span class="st">&quot;max_cpu&quot;</span>, <span class="st">&quot;avg_cpu&quot;</span>, <span class="st">&quot;p95_max_cpu&quot;</span>, </span>
+<span id="cb46-3"><a href="#cb46-3" tabindex="-1"></a>                <span class="st">&quot;timestamp_vm_created&quot;</span>, <span class="st">&quot;timestamp_vm_deleted&quot;</span>)</span>
+<span id="cb46-4"><a href="#cb46-4" tabindex="-1"></a></span>
+<span id="cb46-5"><a href="#cb46-5" tabindex="-1"></a><span class="fu">summary</span>(azure_vm_table[,range_check])</span></code></pre></div>
+<pre><code>##     max_cpu          avg_cpu        p95_max_cpu     timestamp_vm_created
+##  Min.   :  0.00   Min.   : 0.000   Min.   :  0.00   Min.   :      0     
+##  1st Qu.: 17.89   1st Qu.: 2.047   1st Qu.: 10.03   1st Qu.: 469800     
+##  Median : 61.83   Median : 8.197   Median : 48.51   Median :1153200     
+##  Mean   : 55.70   Mean   :15.585   Mean   : 47.17   Mean   :1182969     
+##  3rd Qu.: 93.72   3rd Qu.:22.203   3rd Qu.: 82.43   3rd Qu.:1860300     
+##  Max.   :100.00   Max.   :99.376   Max.   :100.00   Max.   :2591400     
+##  timestamp_vm_deleted
+##  Min.   :      0     
+##  1st Qu.: 701400     
+##  Median :1398300     
+##  Mean   :1399931     
+##  3rd Qu.:2140800     
+##  Max.   :2591400</code></pre>
+<div class="sourceCode" id="cb48"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" tabindex="-1"></a><span class="co">#  Deletion before creation check</span></span>
+<span id="cb48-2"><a href="#cb48-2" tabindex="-1"></a><span class="fu">sum</span>(azure_vm_table<span class="sc">$</span>timestamp_vm_deleted <span class="sc">&lt;</span> </span>
+<span id="cb48-3"><a href="#cb48-3" tabindex="-1"></a>       azure_vm_table<span class="sc">$</span>timestamp_vm_created)</span></code></pre></div>
+<pre><code>## [1] 0</code></pre>
+<ul>
+<li>Both the validity checks passed. The <code>summary()</code> output
+confirms all three CPUs fall within their valid 0-100 range. The
+timestamp check returns 0, meaning no VM is recorded as deleted before
+it was created.</li>
+</ul>
+</div>
+<div id="exploratory-data-analysis-eda." class="section level2">
+<h2>Exploratory Data Analysis (EDA).</h2>
+<p><strong>3. Do a quick exploratory data analysis (EDA).</strong> Plot
+the data various ways, get some summary statistics, look for outliers,
+check to see if you can identify potential issues with
+multicollinearity, see if anything may possibly be a candidate for a
+transformation in the future, etc. Think of this as a pre-diagnostics
+step.</p>
 </div>
 <div id="reference" class="section level2">
 <h2>Reference</h2>
@@ -890,6 +978,8 @@ predicting workloads for improved resource management in large cloud
 platforms. In <em>Proceedings of the 26th Symposium on Operating Systems
 Principles (SOSP ’17)</em> (pp. 153–167). ACM. <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2017/10/Resource-Central-SOSP17.pdf" class="uri">https://www.microsoft.com/en-us/research/wp-content/uploads/2017/10/Resource-Central-SOSP17.pdf</a>
 </p>
+<p>GeeksforGeeks. (2026, April 28). Data cleaning. GeeksforGeeks. <a href="https://www.geeksforgeeks.org/data-analysis/data-cleaning-introduction/" class="uri">https://www.geeksforgeeks.org/data-analysis/data-cleaning-introduction/</a>
+<br></p>
 <p>GeeksforGeeks. (2026, February 21). Data cleaning in R.
 GeeksforGeeks. <a href="https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/" class="uri">https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/</a>
 <br></p>

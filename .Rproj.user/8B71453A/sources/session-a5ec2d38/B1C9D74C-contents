@@ -73,6 +73,8 @@ head(deployments)
 ## Data-cleaning
 **2. Clean the data as necessary.** Take care of missing values, NA, errors, etc.
 
+According to GeeksforGeeks(2026), the next step in data cleaning is to confirm that the dataset was imported correctly and to inspect its structure for variables or data-type corrections. .
+
 This is the original data collected from sources like CSV files, Excel sheets, databases, APIs or surveys. It often contains issues such as:
 
 - Missing or unclear column names
@@ -83,7 +85,7 @@ This is the original data collected from sources like CSV files, Excel sheets, d
 
 At this stage, the data is unclean and not ready for analysis. (GeeksforGeeks, 2026)
 
-**Missing (NA) values**
+**Missing (NA) values:**
 
 - In order to check if there are any missing values or N/As, we can count the total of these values: 
 ```{r Datacleaning_1}
@@ -92,22 +94,64 @@ colSums(is.na(deployments))
 colSums(is.na(subscriptions))
 
 ```
+- No missing values were found in any of the datasets. Therefore, no missing-data treatment is necessary. 
 
-**Incorrect data types**
+**Incorrect data types:**
 
-- According to GeeksforGeeks(2026), the next step in data cleaning is to confirm that the dataset was imported correctly and to inspect its structure for variables or data-type corrections. 
 
+Mismatched formats, such as text stored in numeric fields, can cause calculation errors and analysis failures.
 
 ```{r Datacleaning_2}
 str(azure_vm_table)
 str(deployments)
 str(subscriptions)
 ```
+- All columns were imported with their intended types--CPU metrics and time stamps as numeric, and the core-count bucket and memory columns as character--so they will be treated as categorical factor in the model.
 
-**Step 3**
+**Duplicate rows:**
 
+Next we will verify if there are any repeated entries can be overrepresent some observations and ultimately lead to skewed results. 
 
+```{r Datacleaning_3}
+sum(duplicated(azure_vm_table))
+sum(duplicated(deployments))
+sum(duplicated(subscriptions))
 
+```
+- No duplicate rows were found in any of the datasets. Therefore no observations need to be removed.
+
+**Spelling and typographical errors:** 
+
+Text field errors can result in categorical data that is incorrectly grouped, classified, or interpreted. We will need to place the categorical predictors into a table to review if there are any spelling or typographical errors.
+
+```{r Datacleaning_4}
+table(azure_vm_table$vm_category)
+table(azure_vm_table$vm_virtual_core_count_bucket)
+table(azure_vm_table$vm_memory_gb_bucket)
+
+```
+- All of the categorical predictors contained clean, no misspelling, stray white space, or junk categories. 
+
+**Outliers and anomalies:**
+
+These checks target impossible values--CPU outside of 0-100 or deletion before creation. Extremely high or low values might affect model performance and skew statistical measurements. 
+```{r Datacleaning_5}
+# Range check
+range_check = c("max_cpu", "avg_cpu", "p95_max_cpu", 
+                "timestamp_vm_created", "timestamp_vm_deleted")
+
+summary(azure_vm_table[,range_check])
+
+#  Deletion before creation check
+sum(azure_vm_table$timestamp_vm_deleted < 
+       azure_vm_table$timestamp_vm_created)
+
+```
+
+- Both the validity checks passed. The `summary()` output confirms all three CPUs fall within their valid 0-100 range. The timestamp check returns 0, meaning no VM is recorded as deleted before it was created. 
+
+## Exploratory Data Analysis (EDA).
+**3. Do a quick exploratory data analysis (EDA).** Plot the data various ways, get some summary statistics, look for outliers, check to see if you can identify potential issues with multicollinearity, see if anything may possibly be a candidate for a transformation in the future, etc. Think of this as a pre-diagnostics step.
 
 
 ## Reference
@@ -116,7 +160,10 @@ Cortez, E., Bonde, A., Muzio, A., Russinovich, M., Fontoura, M., & Bianchini, R.
 workloads for improved resource management in large cloud platforms. In *Proceedings of the 26th Symposium on Operating Systems Principles
 (SOSP '17)* (pp. 153–167). ACM. https://www.microsoft.com/en-us/research/wp-content/uploads/2017/10/Resource-Central-SOSP17.pdf  \n
 
+GeeksforGeeks. (2026, April 28). Data cleaning. GeeksforGeeks. https://www.geeksforgeeks.org/data-analysis/data-cleaning-introduction/ <br>
+
 GeeksforGeeks. (2026, February 21). Data cleaning in R. GeeksforGeeks. https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/ <br>
+
 
 Microsoft Azure. (2019). *AzurePublicDataset: Microsoft Azure traces* (Version 2) [Data set]. GitHub. https://github.com/Azure/AzurePublicDataset
 .
