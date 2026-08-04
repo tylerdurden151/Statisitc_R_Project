@@ -17,20 +17,42 @@ editor_options:
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-## Project
+# Project: Azure VM CPU Utilization
+## Motivating Question and Data Overview
+**1. Identify the motivating question you are trying to answer using your analysis.**
 
+This project will be conducted, using the **vmtable trace**, **subscriptions 
+trace**, and **deployment trace** from the **Azure Public Dataset V2**, published by Microsoft in the AzurePublicDataset repository on GitHub (https://github.com/Azure/AzurePublicDataset/releases/tag/dataset-v2). The dataset is a sanitized, representative subset of Microsoft Azure's first-party virtual machine workload in one geographical region, collected over 30 consecutive days in 2019 and released under a CC-BY license. The data contains 2,695,548 observations on virtual machines from 6,687 Azure customer subscriptions, including average, maximum, and 95th-percentile CPU utilization, VM category, virtual core count, memory size, and creation/deletion time stamps. Each observation represents one virtual machine's full lifetime within the trace.<br>
 
-```{r Prelimiary_MLR}
+The goal of this analysis is to predict Azure's virtual machine's average CPU utilization (`avg_cpu`) from a mix of continuous and categorical predictors. The continuous predictors are VM lifetime (from the creation and deletion time stamps), deployment size, subscription VM count, and 95-percentile max CPU. The categorical predictors are VM category, virtual core count bucket, and memory size bucket--treated as factors because each takes only a small set of discrete values. This analysis of VM characteristics can help predict the average CPU usage and assist with **cloud capacity planning**.
+
+### Schema
+
+- Here is the Schema.csv listing the assoicated column header names for each table.
+
+```{r schema_display}
 library(data.table)
 library(readr)
-#Per schema file
-vm_cols = c("vm_id", "subscription_id", "deployment_id", "timestamp_vm_created",
-            "timestamp_vm_deleted", "max_cpu", "avg_cpu", "p95_max_cpu", "vm_category",
-            "vm_virtual_core_count_bucket", "vm_memory_gb_bucket")
+azure_schema = read_csv("schema.csv")
+knitr::kable(azure_schema,
+             caption = "Schema for the Azure 2019 VM trace (from schema.csv)")
 
-azure_vm_raw = read_csv("trace_data_vmtable_vmtable.csv", col_names = vm_cols, 
-                        col_types = cols(vm_virtual_core_count_bucket = col_character(),
-                                         vm_memory_gb_bucket = col_character())) 
+```
+
+### Dataset 
+
+- Here are the three data sets listed from Microsoft Azure Public Dataset V2 on Github: https://github.com/Azure/AzurePublicDataset/releases/tag/dataset-v2. The data on these files originally have no header rows. The names are from the repository's schema file. 
+
+```{r dataset}
+
+vm_cols = c("vm_id", "subscription_id", "deployment_id", "timestamp_vm_created",
+            "timestamp_vm_deleted", "max_cpu", "avg_cpu", "p95_max_cpu", 
+            "vm_category", "vm_virtual_core_count_bucket", 
+            "vm_memory_gb_bucket")
+
+azure_vm_table = read_csv("trace_data_vmtable_vmtable.csv", col_names = vm_cols, 
+                        col_types = cols(vm_virtual_core_count_bucket = 
+                        col_character(), vm_memory_gb_bucket = col_character())) 
 
 deployments = read_csv("trace_data_deployments_deployments.csv", 
                        col_names = c("deployment_id", "deployment_size"))
@@ -39,14 +61,62 @@ subscriptions = read_csv("trace_data_subscriptions_subscriptions.csv",
                          col_names = c("subscription_id", "timestamp_first_vm",
                                        "count_vm_created"))
 
+head(azure_vm_table[, -c(4:11)],10)
+head(azure_vm_table[, -c(1:3)],10)
+head(azure_vm_table[, -c(1:8)],10)
+
+head(subscriptions)
+head(deployments)
+
 ```
 
-## Including Plots
+## Data-cleaning
+**2. Clean the data as necessary.** Take care of missing values, NA, errors, etc.
 
-You can also embed plots, for example:
+This is the original data collected from sources like CSV files, Excel sheets, databases, APIs or surveys. It often contains issues such as:
 
-```{r pressure, echo=FALSE}
-plot(pressure)
+- Missing or unclear column names
+- Incorrect data types
+- Duplicate rows
+- Missing (NA) values
+- Inconsistent formats or extra spaces <br>
+
+At this stage, the data is unclean and not ready for analysis. (GeeksforGeeks, 2026)
+
+**Missing (NA) values**
+
+- In order to check if there are any missing values or N/As, we can count the total of these values: 
+```{r Datacleaning_1}
+colSums(is.na(azure_vm_table))
+colSums(is.na(deployments))
+colSums(is.na(subscriptions))
+
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+**Incorrect data types**
+
+- According to GeeksforGeeks(2026), the next step in data cleaning is to confirm that the dataset was imported correctly and to inspect its structure for variables or data-type corrections. 
+
+
+```{r Datacleaning_2}
+str(azure_vm_table)
+str(deployments)
+str(subscriptions)
+```
+
+**Step 3**
+
+
+
+
+
+## Reference
+
+Cortez, E., Bonde, A., Muzio, A., Russinovich, M., Fontoura, M., & Bianchini, R. (2017). Resource Central: Understanding and predicting
+workloads for improved resource management in large cloud platforms. In *Proceedings of the 26th Symposium on Operating Systems Principles
+(SOSP '17)* (pp. 153–167). ACM. https://www.microsoft.com/en-us/research/wp-content/uploads/2017/10/Resource-Central-SOSP17.pdf  \n
+
+GeeksforGeeks. (2026, February 21). Data cleaning in R. GeeksforGeeks. https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/ <br>
+
+Microsoft Azure. (2019). *AzurePublicDataset: Microsoft Azure traces* (Version 2) [Data set]. GitHub. https://github.com/Azure/AzurePublicDataset
+.
