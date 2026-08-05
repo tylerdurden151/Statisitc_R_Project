@@ -150,9 +150,6 @@ sum(azure_vm_table$timestamp_vm_deleted <
 
 - Both the validity checks passed. The `summary()` output confirms all three CPUs fall within their valid 0-100 range. The timestamp check returns 0, meaning no VM is recorded as deleted before it was created. 
 
-## Exploratory Data Analysis (EDA).
-**3. Do a quick exploratory data analysis (EDA).** Plot the data various ways, get some summary statistics, look for outliers, check to see if you can identify potential issues with multicollinearity, see if anything may possibly be a candidate for a transformation in the future, etc. Think of this as a pre-diagnostics step.
-
 **Preparing the analysis: Joining Tables**
 
 Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `counted_vms_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner joing and would silently drop any VM whose ID have no match in a companion tabl, whereas `left_join()` keeps every VM and marks unmatched values as NA.
@@ -172,15 +169,15 @@ azure_vm_joined$lifetime_hrs = (azure_vm_joined$timestamp_vm_deleted -
 nrow(azure_vm_joined) == nrow(azure_vm_table)
 colSums(is.na(azure_vm_joined[, c("deployment_size", "count_vm_created")]))
 
-# Exclude observations that cannot be log-transformed, and report the exact
-# population counts rather than a sample estimate
-sum(azure_vm_joined$lifetime_hrs <= 0)   # censoring artifact
-sum(azure_vm_joined$avg_cpu <= 0)        # idle VMs
+# Confirm observations that cannot be log-transformed
+sum(azure_vm_joined$lifetime_hrs <= 0)   
+sum(azure_vm_joined$avg_cpu <= 0) 
 
+# Exclue observations that cannot be log-transformed,
 azure_vm_eligible = subset(azure_vm_joined, avg_cpu > 0 & lifetime_hrs > 0)
 nrow(azure_vm_eligible)
 
-# Seeded random sample of exactly 100,000 eligible VMs
+# Sample 100,000 VMs
 set.seed(420)
 vm_s = azure_vm_eligible[sample(nrow(azure_vm_eligible), 100000), ]
 
@@ -188,6 +185,80 @@ nrow(vm_s)
 
 ```
 - The join operation included both metadata columns and did not add, remove, or duplicate any rows. There were no NA values, which shows that each virtual machine (VM) matched a deployment and a subscription. After removing 144,461 VMs with nonpositive lifetime because of the 30-day trace limit, and 109 idle VMs with zero average CPU, 2 million valid observations were left. From these, a seeded random sample of exactly 100,000 was chosen. 
+
+## Exploratory Data Analysis (EDA).
+**3. Do a quick exploratory data analysis (EDA).** Plot the data various ways, get some summary statistics, look for outliers, check to see if you can identify potential issues with multicollinearity, see if anything may possibly be a candidate for a transformation in the future, etc. Think of this as a pre-diagnostics step.
+
+Exploratory data analysis assesses variation within individual variables and covariation between variables. In accordance with R for Data Science, the analysis evaluates numerical and categorical distributions, identifies unusual values and potential transformations, and visualizes relationships among predictors and between each predictor and the response variable. These procedures reveal patterns, potential collinearity, and other issues that may influence the regression model.
+
+- **Response variable distribution:** Assess avg_cpu for skewness, outliers, and the necessity of transformation.
+- **Continuous predictor distributions:** Evaluate lifetime_hrs, deployment_size, count_vm_created, and p95_max_cpu for distributional characteristics.
+- **Categorical predictor distributions:** Analyze the frequencies of vm_category, vm_virtual_core_count_bucket, and vm_memory_gb_bucket.
+- **Relationships among continuous predictors:** Identify strong pairwise associations and assess potential multicollinearity.
+- **Relationships with the response:** Evaluate the association between each continuous and categorical predictor and avg_cpu.
+
+**Response variable distribution: avg_cpu**
+
+The first step is to look at the response because its distribution shows whether the model can use the original scale. According to R for Data Science, it says that "the best way to understand that pattern is to visualize the distribution of the variable's values" Wickham et al. (n.d.). To do this, both the raw and log-transformed distributions are shown side by side, and then the shape is measured using a skewness statistic.
+
+```{r rsd}
+par(mfrow = c(1, 2))
+
+hist(vm_s$avg_cpu, breaks = 50,
+     main = "Raw avg_cpu",
+     xlab = "Average CPU utilization (%)",
+     col  = "#993C1D", border = "white")
+
+hist(log(vm_s$avg_cpu), breaks = 50,
+     main = "log(avg_cpu)",
+     xlab = "log(Average CPU utilization)",
+     col  = "#533AB7", border = "white")
+
+par(mfrow = c(1, 1))
+
+# Due to visual outlier verify for skewness
+# Checking for skewness: "third standardized moment"
+mean(((vm_s$avg_cpu - mean(vm_s$avg_cpu)) / sd(vm_s$avg_cpu))^3)
+
+log_avg_cpu = log(vm_s$avg_cpu)
+mean(((log_avg_cpu - mean(log_avg_cpu)) / sd(log_avg_cpu))^3)
+
+summary(vm_s$avg_cpu)
+
+```
+
+- The raw avg_cpu distribution is strongly right-skewed, with a mean of 15.88%, a median of 8.52%, and a skewness of 1.57. After applying a log transformation, the skewness changes to −1.13, which shows some improvement, but the distribution is now left-skewed. There is also a cluster near 0.04% utilization that likely represents very low-activity VMs. These cases will be kept and looked at more closely during model diagnostics.
+
+
+**Continuous predictor distributions:**
+
+The four continuous predictors are examined next to identify skewness, extreme values, and candidates for transformation. Each is plotted as a histogram, and the shape is measured with the same skewness statistic applied to both the original and log scales.
+
+```{r cpd}
+cont_pred = c("lifetime_hrs", "deployment_size", "count_vm_created", "p95_max_cpu")
+
+par(mfrwo = c(2, 2))
+
+hist(vm_s$lifetime_hrs, breaks = 50,
+     main = "lifetime_hrs", xlab = "VM lifetime (hours)",
+     col = "#993C1D", border = "white")
+
+hist(vm_s$deployment_size, breaks = 50,
+     main = "deployment_size", xlab = "VMs in deployment",
+     col = "#993C1D", border = "white")
+
+hist(vm_s$count_vm_created, breaks = 50,
+     main = "count_vm_created", xlab = "VMs created by subscription",
+     col = "#993C1D", border = "white")
+
+hist(vm_s$p95_max_cpu, breaks = 50,
+     main = "p95_max_cpu", xlab = "95th-percentile max CPU (%)",
+     col = "#993C1D", border = "white")
+
+par(mfrow = c(1, 1))
+
+summary(vm_s[, cont_pred])
+```
 
 ## Reference
 
