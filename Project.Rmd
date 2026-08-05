@@ -153,8 +153,44 @@ sum(azure_vm_table$timestamp_vm_deleted <
 ## Exploratory Data Analysis (EDA).
 **3. Do a quick exploratory data analysis (EDA).** Plot the data various ways, get some summary statistics, look for outliers, check to see if you can identify potential issues with multicollinearity, see if anything may possibly be a candidate for a transformation in the future, etc. Think of this as a pre-diagnostics step.
 
+**Preparing the analysis: Joining Tables**
+
+Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `counted_vms_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner joing and would silently drop any VM whose ID have no match in a companion tabl, whereas `left_join()` keeps every VM and marks unmatched values as NA.
+
+The full vmtable is over 2 million rows. This is too large to plot efficiently and can make almost any hypothesis test appear significant just because of the sample size. To address this, we will be using a seeded random sample of 100,00 rows. We will treat this sampling as part of our since a random sample can represent the full trace. 
+
+```{r  Join_tables}
+library(dplyr)
+azure_vm_joined = azure_vm_table %>% 
+  left_join(deployments, by ="deployment_id") %>% 
+  left_join(subscriptions, by = "subscription_id")
+
+azure_vm_joined$lifetime_hrs = (azure_vm_joined$timestamp_vm_deleted - 
+                                  azure_vm_joined$timestamp_vm_created) / 3600
+
+# Confirm the join added metadata without gaining, losing, or duplicating rows
+nrow(azure_vm_joined) == nrow(azure_vm_table)
+colSums(is.na(azure_vm_joined[, c("deployment_size", "count_vm_created")]))
+
+# Exclude observations that cannot be log-transformed, and report the exact
+# population counts rather than a sample estimate
+sum(azure_vm_joined$lifetime_hrs <= 0)   # censoring artifact
+sum(azure_vm_joined$avg_cpu <= 0)        # idle VMs
+
+azure_vm_eligible = subset(azure_vm_joined, avg_cpu > 0 & lifetime_hrs > 0)
+nrow(azure_vm_eligible)
+
+# Seeded random sample of exactly 100,000 eligible VMs
+set.seed(420)
+vm_s = azure_vm_eligible[sample(nrow(azure_vm_eligible), 100000), ]
+
+nrow(vm_s)
+
+```
+- The join operation included both metadata columns and did not add, remove, or duplicate any rows. There were no NA values, which shows that each virtual machine (VM) matched a deployment and a subscription. After removing 144,461 VMs with nonpositive lifetime because of the 30-day trace limit, and 109 idle VMs with zero average CPU, 2 million valid observations were left. From these, a seeded random sample of exactly 100,000 was chosen. 
 
 ## Reference
+
 
 Cortez, E., Bonde, A., Muzio, A., Russinovich, M., Fontoura, M., & Bianchini, R. (2017). Resource Central: Understanding and predicting
 workloads for improved resource management in large cloud platforms. In *Proceedings of the 26th Symposium on Operating Systems Principles
@@ -164,6 +200,7 @@ GeeksforGeeks. (2026, April 28). Data cleaning. GeeksforGeeks. https://www.geeks
 
 GeeksforGeeks. (2026, February 21). Data cleaning in R. GeeksforGeeks. https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/ <br>
 
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (n.d.). Joins. In R for data science (2nd ed.). https://r4ds.hadley.nz/joins.html 
 
 Microsoft Azure. (2019). *AzurePublicDataset: Microsoft Azure traces* (Version 2) [Data set]. GitHub. https://github.com/Azure/AzurePublicDataset
 .

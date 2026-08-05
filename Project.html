@@ -863,7 +863,7 @@ calculation errors and analysis failures.</p>
 ##   ..   vm_virtual_core_count_bucket = col_character(),
 ##   ..   vm_memory_gb_bucket = col_character()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5a0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x85940b650&gt;</code></pre>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">str</span>(deployments)</span></code></pre></div>
 <pre><code>## spc_tbl_ [33,205 × 2] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ deployment_id  : chr [1:33205] &quot;+EZ/AWPlMyGxKY9bSsXYV+nf3hgJLlR7kNJPNNJDerKjM3P3NIjsmoIBcySwoQwPj8fnC+cxTPRCj5oX6YlU0g==&quot; &quot;+ZraIDUNaWYDZMBiBtZm7xSjr+j3zcHGjup1+wyKxHF+kd4ZJ+xGh63XP9xhIFdDOZvgjrAcbXKKX4XyO6UTew==&quot; &quot;/+3IQ9csEUWlX/OR5lHSiUh+EH54WfI9nfpjniqCk/cQigWzRjzDzKD/f63+HMV5G0VDHlis8CuqAm+LSF6eYQ==&quot; &quot;/5mEvsIGOul7DM6xGef5rE1u0TZg4N7dkSmotRO1D87M8iJcI5/b0hP5ix1pNNBrlGjo5V65yplgIyB+cNSOwg==&quot; ...
@@ -873,7 +873,7 @@ calculation errors and analysis failures.</p>
 ##   ..   deployment_id = col_character(),
 ##   ..   deployment_size = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5b0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x85940b600&gt;</code></pre>
 <div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">str</span>(subscriptions)</span></code></pre></div>
 <pre><code>## spc_tbl_ [6,687 × 3] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ subscription_id   : chr [1:6687] &quot;/YdjZT4MloSQErgc+pr6xPdxhPDK2DdCHz3v1uYvb+RQPbwdjOnjqeC5cgPPyFT2&quot; &quot;1owRC8fAiTkftDDmemUYdXtzzmnuOoKN1keoqCE0SkllaUvtc8yDMIA7uUAEYACL&quot; &quot;1wYls1fw1ahqoRuYgqTwW1CWwFCA+GhM8bUdE2ZnE3QEUiZrNY5s8obF9J97T2/z&quot; &quot;37GxzuLNVu9neuiSXk/RMGqW2vCOIkF0aSGdIdR5QaMqSjE5/dRPNC/0qrcCYmo0&quot; ...
@@ -885,7 +885,7 @@ calculation errors and analysis failures.</p>
 ##   ..   timestamp_first_vm = col_double(),
 ##   ..   count_vm_created = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x828fdd5e0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x85940b660&gt;</code></pre>
 <ul>
 <li>All columns were imported with their intended types–CPU metrics and
 time stamps as numeric, and the core-count bucket and memory columns as
@@ -969,6 +969,76 @@ check to see if you can identify potential issues with
 multicollinearity, see if anything may possibly be a candidate for a
 transformation in the future, etc. Think of this as a pre-diagnostics
 step.</p>
+<p><strong>Preparing the analysis: Joining Tables</strong></p>
+<p>Before we start plotting, we need to join the three tables and make
+them easier to work using the <code>library(dplyr)</code> function. Our
+predictors are spread across three files linked by the ID columns, so
+this calls for a mutating join. Of the four available in dplyr, we use
+left_join(), which is preferred because “the output will always have the
+same rows as x, the data frame you’re joining to,” and its “primary use
+is to add in additional metadata” (Wickham et al., n.d.). That is
+exactly our situation: <code>azure_vm_table</code> defines our
+observations, and we will attach <code>deployment_size</code> from the
+deployment data set and <code>counted_vms_created</code> from the
+subscription table onto each VM. We could have used <code>merge()</code>
+for the joining of these data sets, but it defaults to an inner joing
+and would silently drop any VM whose ID have no match in a companion
+tabl, whereas <code>left_join()</code> keeps every VM and marks
+unmatched values as NA.</p>
+<p>The full vmtable is over 2 million rows. This is too large to plot
+efficiently and can make almost any hypothesis test appear significant
+just because of the sample size. To address this, we will be using a
+seeded random sample of 100,00 rows. We will treat this sampling as part
+of our since a random sample can represent the full trace.</p>
+<div class="sourceCode" id="cb50"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span></code></pre></div>
+<pre><code>## 
+## Attaching package: &#39;dplyr&#39;</code></pre>
+<pre><code>## The following objects are masked from &#39;package:data.table&#39;:
+## 
+##     between, first, last</code></pre>
+<pre><code>## The following objects are masked from &#39;package:stats&#39;:
+## 
+##     filter, lag</code></pre>
+<pre><code>## The following objects are masked from &#39;package:base&#39;:
+## 
+##     intersect, setdiff, setequal, union</code></pre>
+<div class="sourceCode" id="cb55"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" tabindex="-1"></a>azure_vm_joined <span class="ot">=</span> azure_vm_table <span class="sc">%&gt;%</span> </span>
+<span id="cb55-2"><a href="#cb55-2" tabindex="-1"></a>  <span class="fu">left_join</span>(deployments, <span class="at">by =</span><span class="st">&quot;deployment_id&quot;</span>) <span class="sc">%&gt;%</span> </span>
+<span id="cb55-3"><a href="#cb55-3" tabindex="-1"></a>  <span class="fu">left_join</span>(subscriptions, <span class="at">by =</span> <span class="st">&quot;subscription_id&quot;</span>)</span>
+<span id="cb55-4"><a href="#cb55-4" tabindex="-1"></a></span>
+<span id="cb55-5"><a href="#cb55-5" tabindex="-1"></a>azure_vm_joined<span class="sc">$</span>lifetime_hrs <span class="ot">=</span> (azure_vm_joined<span class="sc">$</span>timestamp_vm_deleted <span class="sc">-</span> </span>
+<span id="cb55-6"><a href="#cb55-6" tabindex="-1"></a>                                  azure_vm_joined<span class="sc">$</span>timestamp_vm_created) <span class="sc">/</span> <span class="dv">3600</span></span>
+<span id="cb55-7"><a href="#cb55-7" tabindex="-1"></a></span>
+<span id="cb55-8"><a href="#cb55-8" tabindex="-1"></a><span class="co"># Confirm the join added metadata without gaining, losing, or duplicating rows</span></span>
+<span id="cb55-9"><a href="#cb55-9" tabindex="-1"></a><span class="fu">nrow</span>(azure_vm_joined) <span class="sc">==</span> <span class="fu">nrow</span>(azure_vm_table)</span></code></pre></div>
+<pre><code>## [1] TRUE</code></pre>
+<div class="sourceCode" id="cb57"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb57-1"><a href="#cb57-1" tabindex="-1"></a><span class="fu">colSums</span>(<span class="fu">is.na</span>(azure_vm_joined[, <span class="fu">c</span>(<span class="st">&quot;deployment_size&quot;</span>, <span class="st">&quot;count_vm_created&quot;</span>)]))</span></code></pre></div>
+<pre><code>##  deployment_size count_vm_created 
+##                0                0</code></pre>
+<div class="sourceCode" id="cb59"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb59-1"><a href="#cb59-1" tabindex="-1"></a><span class="co"># Exclude observations that cannot be log-transformed, and report the exact</span></span>
+<span id="cb59-2"><a href="#cb59-2" tabindex="-1"></a><span class="co"># population counts rather than a sample estimate</span></span>
+<span id="cb59-3"><a href="#cb59-3" tabindex="-1"></a><span class="fu">sum</span>(azure_vm_joined<span class="sc">$</span>lifetime_hrs <span class="sc">&lt;=</span> <span class="dv">0</span>)   <span class="co"># censoring artifact</span></span></code></pre></div>
+<pre><code>## [1] 144461</code></pre>
+<div class="sourceCode" id="cb61"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" tabindex="-1"></a><span class="fu">sum</span>(azure_vm_joined<span class="sc">$</span>avg_cpu <span class="sc">&lt;=</span> <span class="dv">0</span>)        <span class="co"># idle VMs</span></span></code></pre></div>
+<pre><code>## [1] 109</code></pre>
+<div class="sourceCode" id="cb63"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" tabindex="-1"></a>azure_vm_eligible <span class="ot">=</span> <span class="fu">subset</span>(azure_vm_joined, avg_cpu <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lifetime_hrs <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb63-2"><a href="#cb63-2" tabindex="-1"></a><span class="fu">nrow</span>(azure_vm_eligible)</span></code></pre></div>
+<pre><code>## [1] 2551061</code></pre>
+<div class="sourceCode" id="cb65"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" tabindex="-1"></a><span class="co"># Seeded random sample of exactly 100,000 eligible VMs</span></span>
+<span id="cb65-2"><a href="#cb65-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">420</span>)</span>
+<span id="cb65-3"><a href="#cb65-3" tabindex="-1"></a>vm_s <span class="ot">=</span> azure_vm_eligible[<span class="fu">sample</span>(<span class="fu">nrow</span>(azure_vm_eligible), <span class="dv">100000</span>), ]</span>
+<span id="cb65-4"><a href="#cb65-4" tabindex="-1"></a></span>
+<span id="cb65-5"><a href="#cb65-5" tabindex="-1"></a><span class="fu">nrow</span>(vm_s)</span></code></pre></div>
+<pre><code>## [1] 100000</code></pre>
+<ul>
+<li>The join operation included both metadata columns and did not add,
+remove, or duplicate any rows. There were no NA values, which shows that
+each virtual machine (VM) matched a deployment and a subscription. After
+removing 144,461 VMs with nonpositive lifetime because of the 30-day
+trace limit, and 109 idle VMs with zero average CPU, 2 million valid
+observations were left. From these, a seeded random sample of exactly
+100,000 was chosen.</li>
+</ul>
 </div>
 <div id="reference" class="section level2">
 <h2>Reference</h2>
@@ -983,6 +1053,8 @@ Principles (SOSP ’17)</em> (pp. 153–167). ACM. <a href="https://www.microso
 <p>GeeksforGeeks. (2026, February 21). Data cleaning in R.
 GeeksforGeeks. <a href="https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/" class="uri">https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/</a>
 <br></p>
+<p>Wickham, H., Çetinkaya-Rundel, M., &amp; Grolemund, G. (n.d.). Joins.
+In R for data science (2nd ed.). <a href="https://r4ds.hadley.nz/joins.html" class="uri">https://r4ds.hadley.nz/joins.html</a></p>
 <p>Microsoft Azure. (2019). <em>AzurePublicDataset: Microsoft Azure
 traces</em> (Version 2) [Data set]. GitHub. <a href="https://github.com/Azure/AzurePublicDataset" class="uri">https://github.com/Azure/AzurePublicDataset</a> .</p>
 </div>
