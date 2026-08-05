@@ -216,7 +216,6 @@ hist(log(vm_s$avg_cpu), breaks = 50,
 
 par(mfrow = c(1, 1))
 
-# Due to visual outlier verify for skewness
 # Checking for skewness: "third standardized moment"
 mean(((vm_s$avg_cpu - mean(vm_s$avg_cpu)) / sd(vm_s$avg_cpu))^3)
 
@@ -237,7 +236,7 @@ The four continuous predictors are examined next to identify skewness, extreme v
 ```{r cpd}
 cont_pred = c("lifetime_hrs", "deployment_size", "count_vm_created", "p95_max_cpu")
 
-par(mfrwo = c(2, 2))
+par(mfrow = c(2, 2))
 
 hist(vm_s$lifetime_hrs, breaks = 50,
      main = "lifetime_hrs", xlab = "VM lifetime (hours)",
@@ -258,6 +257,22 @@ hist(vm_s$p95_max_cpu, breaks = 50,
 par(mfrow = c(1, 1))
 
 summary(vm_s[, cont_pred])
+
+# Checking for skewness: "third standardized moment"
+mean(((vm_s$lifetime_hrs - mean(vm_s$lifetime_hrs)) / sd(vm_s$lifetime_hrs))^3)
+mean(((vm_s$deployment_size - mean(vm_s$deployment_size)) / sd(vm_s$deployment_size))^3)
+mean(((vm_s$count_vm_created - mean(vm_s$count_vm_created)) / sd(vm_s$count_vm_created))^3)
+mean(((vm_s$p95_max_cpu - mean(vm_s$p95_max_cpu)) / sd(vm_s$p95_max_cpu))^3)
+
+# Skewness after a log transformation
+log_lifetime = log(vm_s$lifetime_hrs)
+mean(((log_lifetime - mean(log_lifetime)) / sd(log_lifetime))^3)
+
+log_deployment = log(vm_s$deployment_size)
+mean(((log_deployment - mean(log_deployment)) / sd(log_deployment))^3)
+
+log_count = log(vm_s$count_vm_created)
+mean(((log_count - mean(log_count)) / sd(log_count))^3)
 ```
 
 ## Reference
