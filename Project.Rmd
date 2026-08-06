@@ -152,7 +152,7 @@ sum(azure_vm_table$timestamp_vm_deleted <
 
 **Preparing the analysis: Joining Tables**
 
-Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `counted_vms_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner joing and would silently drop any VM whose ID have no match in a companion tabl, whereas `left_join()` keeps every VM and marks unmatched values as NA.
+Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `counted_vms_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner joing and would silently drop any VM whose ID have no match in a companion table, whereas `left_join()` keeps every VM and marks unmatched values as NA.
 
 The full vmtable is over 2 million rows. This is too large to plot efficiently and can make almost any hypothesis test appear significant just because of the sample size. To address this, we will be using a seeded random sample of 100,00 rows. We will treat this sampling as part of our since a random sample can represent the full trace. 
 
@@ -200,6 +200,7 @@ Exploratory data analysis assesses variation within individual variables and cov
 **Response variable distribution: avg_cpu**
 
 The first step is to look at the response because its distribution shows whether the model can use the original scale. According to R for Data Science, it says that "the best way to understand that pattern is to visualize the distribution of the variable's values" Wickham et al. (n.d.). To do this, both the raw and log-transformed distributions are shown side by side, and then the shape is measured using a skewness statistic.
+We will look at the distribution of `avg_cpu` to find any asymmetry, unusual values, or signs that a transformation could help. Histograms show how the data looks before and after a log transformation, and the skewness statistic gives a number that tells us the direction and amount of asymmetry.
 
 ```{r rsd}
 par(mfrow = c(1, 2))
@@ -219,6 +220,7 @@ par(mfrow = c(1, 1))
 # Checking for skewness: "third standardized moment"
 mean(((vm_s$avg_cpu - mean(vm_s$avg_cpu)) / sd(vm_s$avg_cpu))^3)
 
+# Skewness after a log transformation
 log_avg_cpu = log(vm_s$avg_cpu)
 mean(((log_avg_cpu - mean(log_avg_cpu)) / sd(log_avg_cpu))^3)
 
@@ -226,7 +228,7 @@ summary(vm_s$avg_cpu)
 
 ```
 
-- The raw avg_cpu distribution is strongly right-skewed, with a mean of 15.88%, a median of 8.52%, and a skewness of 1.57. After applying a log transformation, the skewness changes to −1.13, which shows some improvement, but the distribution is now left-skewed. There is also a cluster near 0.04% utilization that likely represents very low-activity VMs. These cases will be kept and looked at more closely during model diagnostics.
+- The raw `avg_cpu` distribution is strongly right-skewed, with a mean of 15.88%, a median of 8.52%, and a skewness of 1.57. After applying a log transformation, the skewness changes to −1.13, which shows some improvement, but the distribution is now left-skewed. There is also a cluster near 0.04% utilization that likely represents very low-activity VMs. These cases will be kept and looked at more closely during model diagnostics.
 
 
 **Continuous predictor distributions:**
@@ -273,7 +275,78 @@ mean(((log_deployment - mean(log_deployment)) / sd(log_deployment))^3)
 
 log_count = log(vm_s$count_vm_created)
 mean(((log_count - mean(log_count)) / sd(log_count))^3)
+
+mean(vm_s$p95_max_cpu < 2) * 100
+mean(vm_s$p95_max_cpu > 90) * 100
 ```
+
+- `lifetime_hrs` is the most right-skewed predictor. Its skewness drops from 3.00 to 1.20 after applying a log transformation, so using a log scale could help the model. `deployment_size` and `count_vm_created` have skewness values of 1.96 and 1.98, and both become almost symmetric after logging. Since predictors do not have to be normally distributed, I will look at their transformations later based on how they relate to `avg_cpu` and model performance. `p95_max_cpu` has a skewness close to zero at −0.02, but its histogram is U-shaped. About 14.7% of VMs are below 2% utilization, and 20.6% are above 90%. This shows that skewness alone does not fully describe its distribution.
+
+**Categorical predictors distributions:**
+
+Next, we examine the three categorical factors to see how observations are distributed across their levels and whether each factor separates the response. First, we report the counts. Then, we use side-by-side boxplots of log(avg_cpu) to show how the response changes across levels. Since the bucket variables are stored as character data, we set their level order explicitly to keep them in numeric order.
+
+```{r cad}
+# Character buckets sort alphabetically, so set the level order explicitly
+vm_s$vm_virtual_core_count_bucket = factor(vm_s$vm_virtual_core_count_bucket,
+                                    levels = c("2", "4", "8", "24", ">24"))
+
+vm_s$vm_memory_gb_bucket = factor(vm_s$vm_memory_gb_bucket,
+                                  levels = c("2", "4", "8", "32", "64", ">64"))
+
+table(vm_s$vm_category)
+round(prop.table(table(vm_s$vm_category)), 3)
+
+table(vm_s$vm_virtual_core_count_bucket)
+table(vm_s$vm_memory_gb_bucket)
+
+table(vm_s$vm_virtual_core_count_bucket, vm_s$vm_memory_gb_bucket) 
+par(mar = c(7, 4, 4, 1))
+
+boxplot(log(avg_cpu) ~ vm_category, data = vm_s,
+        main = "vm_category", xlab = "", ylab = "log(avg_cpu)",
+        col = "#993C1D", border = "#1a1a1a", cex.axis = 0.7)
+
+boxplot(log(avg_cpu) ~ vm_virtual_core_count_bucket, data = vm_s,
+        main = "Virtual core count", xlab = "", ylab = "",
+        col = "#533AB7", border = "#1a1a1a", las = 2, cex.axis = 0.7)
+
+boxplot(log(avg_cpu) ~ vm_memory_gb_bucket, data = vm_s,
+        main = "Memory (GB)", xlab = "", ylab = "",
+        col = "#3B6D11", border = "#1a1a1a", las = 2, cex.axis = 0.7)
+
+par(mfrow = c(1, 1))
+
+```
+- The `vm_category` data is imbalanced, with 90.6% of VMs labeled as Unknown, compared to 6,281 Delay-insensitive and 3,100 Interactive. The median log(`avg_cpu`) varies between the three categories, but their distributions overlap a lot. Core count and memory are almost nested, since only 10 out of 30 possible combinations appear, and all 3,026 VMs with 24 cores have 64 GB of memory. The 4-core and 32 GB groups show lower values and wider lower tails, which will be compared to the low-utilization cluster. 
+
+**Relationships among continuous predictors:**
+
+For multicollinearity, predictors with similar information can increase standard errors and make it difficult to interpret individual coefficients. We calculate correlations using the same scale as in the model, so `lifetime_hrs` is measured on the log scale. To accompany the correlations, we also use a scatterplot matrix on a smaller subsample, since correlations only show the linear part of the relationship.
+
+```{r racp}
+# Correlations use the scale each predictor enters the model
+mc = data.frame(log_lifetime,
+                deployment_size  = vm_s$deployment_size,
+                count_vm_created = vm_s$count_vm_created,
+                p95_max_cpu      = vm_s$p95_max_cpu)
+
+knitr::kable(round(cor(mc), 3),
+             caption = "Correlations among the continuous predictors")
+
+# The strongest continuous-predictor relationship is examined separately.
+# Log scales and transparency are used because 100,000 raw points overplot.
+plot(log_count, log_deployment,
+     pch = 16, cex = 0.4, col = rgb(0.33, 0.23, 0.72, 0.12),
+     xlab = "log(count_vm_created)",
+     ylab = "log(deployment_size)",
+     main = "Subscription size vs deployment size")
+
+
+```
+
+- The highest correlation is a moderate 0.626 between `deployment_size` and `count_vm_created`. All other pairs have correlations below 0.27. The scatterplot looks like a triangle with a clear upper edge, since a deployment’s VMs are included in its subscription’s total. The vertical stripes show up because every VM in a subscription has the same `count_vm_created` value. We will check VIF after fitting the model.
+
 
 ## Reference
 
