@@ -347,7 +347,145 @@ plot(log_count, log_deployment,
 
 - The highest correlation is a moderate 0.626 between `deployment_size` and `count_vm_created`. All other pairs have correlations below 0.27. The scatterplot looks like a triangle with a clear upper edge, since a deployment’s VMs are included in its subscription’s total. The vertical stripes show up because every VM in a subscription has the same `count_vm_created` value. We will check VIF after fitting the model.
 
+ **Relationships with the response:** 
+ 
+Each continuous predictor is plotted against log(`avg_cpu`) to assess whether the relationship is linear, nonlinear, or not present. Categorical predictors have already been compared to the response using boxplots; therefore, only continuous predictors are displayed here. Correlations with the response are provided alongside the plots as a numerical summary.
 
+```{r rwp}
+par(mfrow = c(2, 2))
+
+plot(log_lifetime, log_avg_cpu,
+     pch = 16, cex = 0.4, col = rgb(0.33, 0.23, 0.72, 0.12),
+     xlab = "log(lifetime_hrs)", ylab = "log(avg_cpu)",
+     main = "Lifetime")
+
+plot(vm_s$deployment_size, log_avg_cpu,
+     pch = 16, cex = 0.4, col = rgb(0.11, 0.42, 0.42, 0.12),
+     xlab = "deployment_size", ylab = "log(avg_cpu)",
+     main = "Deployment size")
+
+plot(vm_s$count_vm_created, log_avg_cpu,
+     pch = 16, cex = 0.4, col = rgb(0.23, 0.43, 0.07, 0.12),
+     xlab = "count_vm_created", ylab = "log(avg_cpu)",
+     main = "Subscription VM count")
+
+plot(vm_s$p95_max_cpu, log_avg_cpu,
+     pch = 16, cex = 0.4, col = rgb(0.60, 0.24, 0.11, 0.12),
+     xlab = "p95_max_cpu", ylab = "log(avg_cpu)",
+     main = "95th-percentile max CPU")
+
+par(mfrow = c(1, 1))
+
+round(cor(mc, log_avg_cpu), 3)
+
+
+```
+- `p95_max_cpu` stands out as the strongest predictor with a value of 0.817. The other three predictors are much lower, ranging from 0.156 to 0.269. The plot for `p95_max_cpu` rises quickly below 20% and then levels off, showing a curved relationship instead of a straight one. The other three plots show wide vertical bands and little slope. Later on, I will test a squared term for `p95_max_cpu`.
+
+## Model
+
+**4. Fit an ‘full’ linear model with all of the variables you believe will be relevant to the final result.** This is the initial model you will be working with, so if you are unsure about a variable, include it in the model in this step. This model is unlikely to be your best model, but you’ll need to analyze this in your final paper (talk in detail about the results of the summary, analyze diagnostics, talk about assumptions, etc). You should also run some kind of Cross Validation on this model to get a baseline measurement to compare other models with (if you’re doing something like 10-fold CV, this would be the RMSE).
+
+The full model uses all the predictors listed in the proposal: four continuous variables and three categorical factors. Exploratory analysis suggested that `avg_cpu` and `lifetime_hrs` might benefit from a log transformation, so I fit two versions of the model—one using the original values and one with both variables logged. I do not assume either version is correct. The following diagnostics and cross-validation results will show which model to use moving forward.
+
+```{r full_model}
+model_raw = lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
+                 p95_max_cpu + vm_category + vm_virtual_core_count_bucket +
+                 vm_memory_gb_bucket, data = vm_s)
+
+model_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size +
+                 count_vm_created + p95_max_cpu + vm_category +
+                 vm_virtual_core_count_bucket + vm_memory_gb_bucket, data = vm_s)
+
+summary(model_raw)
+summary(model_log)
+
+alias(model_raw)
+```
+- Both models report `vm_memory_gb_bucket>64` as not available (NA), and the alias() function indicates that this category is identical to the >24 core level. The untransformed model yields an R² of 0.565 with residuals ranging from -37.5 to 71.8, whereas the logged model produces an R² of 0.7554 with residuals between -4.48 and 3.35. These R2 values are not directly comparable because the response variables are measured on different scales. Additionally, the lifetime coefficient changes sign between the two model fits.
+
+```{r full_diag}
+set.seed(420)
+qq_raw = sample(resid(model_raw), 5000)
+qq_log = sample(resid(model_log), 5000)
+
+par(mfrow = c(2, 2))
+
+plot(fitted(model_raw), resid(model_raw), pch = 16, cex = 0.4,
+     col = rgb(0.73, 0.46, 0.09, 0.10),
+     xlab = "Fitted", ylab = "Residuals", main = "Untransformed: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+qqnorm(qq_raw, pch = 16, cex = 0.5, col = rgb(0.73, 0.46, 0.09, 0.35),
+       main = "Untransformed: Normal Q-Q")
+qqline(qq_raw, lwd = 2)
+
+plot(fitted(model_log), resid(model_log), pch = 16, cex = 0.4,
+     col = rgb(0.33, 0.23, 0.72, 0.10),
+     xlab = "Fitted", ylab = "Residuals", main = "Logged: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+qqnorm(qq_log, pch = 16, cex = 0.5, col = rgb(0.33, 0.23, 0.72, 0.35),
+       main = "Logged: Normal Q-Q")
+qqline(qq_log, lwd = 2)
+
+par(mfrow = c(1, 1))
+
+# Had to remove the vm_memory_gb_bucket>64 as a redundant predictor 
+library(faraway)
+vif(lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
+         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
+       data = vm_s))
+
+vif(lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size + count_vm_created +
+         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
+       data = vm_s))
+
+```
+- The untransformed residuals spread out in a wedge shape, and their Q-Q plot moves away from the line at both ends. In contrast, the logged residuals are spread more evenly and follow the line closely. We dropped the memory factor from both VIF fits because its top level is aliased. The two highest VIFs, `lifetime_hrs` and `vm_category` Unknown, are 12.79 and 13.17 without logging, but drop to 2.66 and 3.27 after logging. These diagnostics suggest the logged model is better, and we will use cross-validation to confirm.
+ 
+```{r cv}
+set.seed(420)
+folds = sample(rep(1:10, length.out = nrow(vm_s)))
+se_raw = numeric(0)
+se_log = numeric(0)
+
+for (k in 1:10) {
+  train_k = vm_s[folds != k, ]
+  test_k  = vm_s[folds == k, ]
+
+  fit_raw = lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
+                 p95_max_cpu + vm_category + vm_virtual_core_count_bucket +
+                 vm_memory_gb_bucket, data = train_k)
+
+  fit_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size +
+                 count_vm_created + p95_max_cpu + vm_category +
+                 vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+               data = train_k)
+
+  # Log predictions are exponentiated so both RMSEs are in CPU percentage points
+  pred_raw = predict(fit_raw, newdata = test_k)
+  pred_log = exp(predict(fit_log, newdata = test_k))
+
+  # Pool the squared errors across folds, one RMSE at the end
+  se_raw = c(se_raw, (test_k$avg_cpu - pred_raw)^2)
+  se_log = c(se_log, (test_k$avg_cpu - pred_log)^2)
+}
+
+sqrt(mean(se_raw))
+sqrt(mean(se_log))
+
+# The raw model can predict impossible values, the logged model cannot
+sum(fitted(model_raw) < 0)
+min(fitted(model_raw))
+min(exp(fitted(model_log)))
+
+mean(abs(test_k$avg_cpu - pred_raw))
+mean(abs(test_k$avg_cpu - pred_log))
+```
+
+- The untransformed model demonstrates superior predictive performance on the original scale, achieving a cross-validated RMSE of 12.39 compared to 18.27, and a mean absolute error of 8.56 versus 10.05 on the final fold. However, it predicts negative average CPU values for 21,751 virtual machines, with a minimum of -21.73, whereas the logged model's lowest prediction is 0.124. The logged model more effectively satisfies the assumptions of regression analysis. Both models are advanced to Step 5.
+ 
 ## Reference
 
 
