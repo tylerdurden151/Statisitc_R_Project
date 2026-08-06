@@ -406,49 +406,11 @@ alias(model_raw)
 
 ```{r full_diag}
 set.seed(420)
-qq_raw = sample(resid(model_raw), 5000)
-qq_log = sample(resid(model_log), 5000)
-
-par(mfrow = c(2, 2))
-
-plot(fitted(model_raw), resid(model_raw), pch = 16, cex = 0.4,
-     col = rgb(0.73, 0.46, 0.09, 0.10),
-     xlab = "Fitted", ylab = "Residuals", main = "Untransformed: Fitted vs Residuals")
-abline(h = 0, lwd = 2)
-
-qqnorm(qq_raw, pch = 16, cex = 0.5, col = rgb(0.73, 0.46, 0.09, 0.35),
-       main = "Untransformed: Normal Q-Q")
-qqline(qq_raw, lwd = 2)
-
-plot(fitted(model_log), resid(model_log), pch = 16, cex = 0.4,
-     col = rgb(0.33, 0.23, 0.72, 0.10),
-     xlab = "Fitted", ylab = "Residuals", main = "Logged: Fitted vs Residuals")
-abline(h = 0, lwd = 2)
-
-qqnorm(qq_log, pch = 16, cex = 0.5, col = rgb(0.33, 0.23, 0.72, 0.35),
-       main = "Logged: Normal Q-Q")
-qqline(qq_log, lwd = 2)
-
-par(mfrow = c(1, 1))
-
-# Had to remove the vm_memory_gb_bucket>64 as a redundant predictor 
-library(faraway)
-vif(lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
-         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
-       data = vm_s))
-
-vif(lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size + count_vm_created +
-         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
-       data = vm_s))
-
-```
-- The untransformed residuals spread out in a wedge shape, and their Q-Q plot moves away from the line at both ends. In contrast, the logged residuals are spread more evenly and follow the line closely. We dropped the memory factor from both VIF fits because its top level is aliased. The two highest VIFs, `lifetime_hrs` and `vm_category` Unknown, are 12.79 and 13.17 without logging, but drop to 2.66 and 3.27 after logging. These diagnostics suggest the logged model is better, and we will use cross-validation to confirm.
- 
-```{r cv}
-set.seed(420)
 folds = sample(rep(1:10, length.out = nrow(vm_s)))
 se_raw = numeric(0)
 se_log = numeric(0)
+ae_raw = numeric(0)
+ae_log = numeric(0)
 
 for (k in 1:10) {
   train_k = vm_s[folds != k, ]
@@ -463,28 +425,33 @@ for (k in 1:10) {
                  vm_virtual_core_count_bucket + vm_memory_gb_bucket,
                data = train_k)
 
-  # Log predictions are exponentiated so both RMSEs are in CPU percentage points
+  # Log predictions are exponentiated so both models are scored in CPU percentage points
   pred_raw = predict(fit_raw, newdata = test_k)
   pred_log = exp(predict(fit_log, newdata = test_k))
 
-  # Pool the squared errors across folds, one RMSE at the end
+  # Pool the errors across folds, one RMSE and one MAE at the end
   se_raw = c(se_raw, (test_k$avg_cpu - pred_raw)^2)
   se_log = c(se_log, (test_k$avg_cpu - pred_log)^2)
+  ae_raw = c(ae_raw, abs(test_k$avg_cpu - pred_raw))
+  ae_log = c(ae_log, abs(test_k$avg_cpu - pred_log))
 }
 
-sqrt(mean(se_raw))
-sqrt(mean(se_log))
+# Both metrics are pooled over all 100,000 held-out observations
+c(rmse_raw = sqrt(mean(se_raw)), rmse_log = sqrt(mean(se_log)))
+c(mae_raw  = mean(ae_raw),       mae_log  = mean(ae_log))
 
-# The raw model can predict impossible values, the logged model cannot
+# In-sample fitted values from the full-data fits, not held-out predictions.
+# The raw model can fit impossible values, the logged model cannot.
 sum(fitted(model_raw) < 0)
 min(fitted(model_raw))
 min(exp(fitted(model_log)))
-
-mean(abs(test_k$avg_cpu - pred_raw))
-mean(abs(test_k$avg_cpu - pred_log))
 ```
 
-- The untransformed model demonstrates superior predictive performance on the original scale, achieving a cross-validated RMSE of 12.39 compared to 18.27, and a mean absolute error of 8.56 versus 10.05 on the final fold. However, it predicts negative average CPU values for 21,751 virtual machines, with a minimum of -21.73, whereas the logged model's lowest prediction is 0.124. The logged model more effectively satisfies the assumptions of regression analysis. Both models are advanced to Step 5.
+- The untransformed model had lower cross-validated prediction errors on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In comparison, the logged model had higher errors of 18.27 and 10.16. However, the untransformed model produced 21,751 negative fitted values, with a minimum of −21.73%, which does not make sense for CPU utilization. The logged model only produced positive fitted values, with a minimum of 0.124%, and its residual diagnostics were much better. Since the raw model predicts more accurately but the logged model better meets regression assumptions and keeps responses within valid bounds, both models will be considered further in Step 5.
+
+```{r}
+
+```
  
 ## Reference
 
