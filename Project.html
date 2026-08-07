@@ -873,7 +873,7 @@ calculation errors and analysis failures.</p>
 ##   ..   vm_virtual_core_count_bucket = col_character(),
 ##   ..   vm_memory_gb_bucket = col_character()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xa170fd590&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8baff7690&gt;</code></pre>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">str</span>(deployments)</span></code></pre></div>
 <pre><code>## spc_tbl_ [33,205 × 2] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ deployment_id  : chr [1:33205] &quot;+EZ/AWPlMyGxKY9bSsXYV+nf3hgJLlR7kNJPNNJDerKjM3P3NIjsmoIBcySwoQwPj8fnC+cxTPRCj5oX6YlU0g==&quot; &quot;+ZraIDUNaWYDZMBiBtZm7xSjr+j3zcHGjup1+wyKxHF+kd4ZJ+xGh63XP9xhIFdDOZvgjrAcbXKKX4XyO6UTew==&quot; &quot;/+3IQ9csEUWlX/OR5lHSiUh+EH54WfI9nfpjniqCk/cQigWzRjzDzKD/f63+HMV5G0VDHlis8CuqAm+LSF6eYQ==&quot; &quot;/5mEvsIGOul7DM6xGef5rE1u0TZg4N7dkSmotRO1D87M8iJcI5/b0hP5ix1pNNBrlGjo5V65yplgIyB+cNSOwg==&quot; ...
@@ -883,7 +883,7 @@ calculation errors and analysis failures.</p>
 ##   ..   deployment_id = col_character(),
 ##   ..   deployment_size = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xa170fd5a0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8baff76a0&gt;</code></pre>
 <div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">str</span>(subscriptions)</span></code></pre></div>
 <pre><code>## spc_tbl_ [6,687 × 3] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ subscription_id   : chr [1:6687] &quot;/YdjZT4MloSQErgc+pr6xPdxhPDK2DdCHz3v1uYvb+RQPbwdjOnjqeC5cgPPyFT2&quot; &quot;1owRC8fAiTkftDDmemUYdXtzzmnuOoKN1keoqCE0SkllaUvtc8yDMIA7uUAEYACL&quot; &quot;1wYls1fw1ahqoRuYgqTwW1CWwFCA+GhM8bUdE2ZnE3QEUiZrNY5s8obF9J97T2/z&quot; &quot;37GxzuLNVu9neuiSXk/RMGqW2vCOIkF0aSGdIdR5QaMqSjE5/dRPNC/0qrcCYmo0&quot; ...
@@ -895,7 +895,7 @@ calculation errors and analysis failures.</p>
 ##   ..   timestamp_first_vm = col_double(),
 ##   ..   count_vm_created = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xa170fd5c0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x8baff7650&gt;</code></pre>
 <ul>
 <li>All columns were imported with their intended types–CPU metrics and
 time stamps as numeric, and the core-count bucket and memory columns as
@@ -1638,8 +1638,9 @@ using AIC, BIC, and adjusted R².</p>
 <span id="cb130-34"><a href="#cb130-34" tabindex="-1"></a>                        vm_memory_gb_bucket, <span class="at">data =</span> vm_s)</span>
 <span id="cb130-35"><a href="#cb130-35" tabindex="-1"></a></span>
 <span id="cb130-36"><a href="#cb130-36" tabindex="-1"></a></span>
-<span id="cb130-37"><a href="#cb130-37" tabindex="-1"></a><span class="co"># The squared term is nested inside its baseline, so it gets an F-test in each family</span></span>
-<span id="cb130-38"><a href="#cb130-38" tabindex="-1"></a><span class="fu">anova</span>(model_raw, model_sq_raw)</span></code></pre></div>
+<span id="cb130-37"><a href="#cb130-37" tabindex="-1"></a><span class="co"># The baseline is nested within the model containing the squared term,</span></span>
+<span id="cb130-38"><a href="#cb130-38" tabindex="-1"></a><span class="co"># so the models can be compared with an F-test</span></span>
+<span id="cb130-39"><a href="#cb130-39" tabindex="-1"></a><span class="fu">anova</span>(model_raw, model_sq_raw)</span></code></pre></div>
 <pre><code>## Analysis of Variance Table
 ## 
 ## Model 1: avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created + 
@@ -1738,48 +1739,549 @@ and once with the BIC penalty of log(n), which is about 11.5 for this
 sample size. Only the final selected model is shown, and the search log
 is hidden.</p>
 <div class="sourceCode" id="cb146"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb146-1"><a href="#cb146-1" tabindex="-1"></a><span class="co"># Backward selection from the winner of the transformation step.</span></span>
-<span id="cb146-2"><a href="#cb146-2" tabindex="-1"></a><span class="co"># trace = FALSE keeps the search log out of the knit.</span></span>
-<span id="cb146-3"><a href="#cb146-3" tabindex="-1"></a>sel_aic_raw <span class="ot">=</span> <span class="fu">step</span>(model_both_raw, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>, <span class="at">trace =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb146-4"><a href="#cb146-4" tabindex="-1"></a></span>
-<span id="cb146-5"><a href="#cb146-5" tabindex="-1"></a><span class="co"># The same search with the BIC penalty. step() still labels its column &quot;AIC&quot;,</span></span>
-<span id="cb146-6"><a href="#cb146-6" tabindex="-1"></a><span class="co"># but k = log(n) is what makes it BIC.</span></span>
-<span id="cb146-7"><a href="#cb146-7" tabindex="-1"></a>sel_bic_raw <span class="ot">=</span> <span class="fu">step</span>(model_both_raw, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
-<span id="cb146-8"><a href="#cb146-8" tabindex="-1"></a>                   <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)), <span class="at">trace =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb146-9"><a href="#cb146-9" tabindex="-1"></a></span>
-<span id="cb146-10"><a href="#cb146-10" tabindex="-1"></a><span class="fu">formula</span>(sel_aic_raw)</span></code></pre></div>
+<span id="cb146-2"><a href="#cb146-2" tabindex="-1"></a>sel_aic_raw <span class="ot">=</span> <span class="fu">step</span>(model_both_raw, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>)</span></code></pre></div>
+<pre><code>## Start:  AIC=493440.6
+## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## 
+##                                Df Sum of Sq      RSS    AIC
+## &lt;none&gt;                                      13894604 493441
+## - p95_max_cpu                   1     19068 13913671 493576
+## - vm_category                   2     22468 13917072 493598
+## - lifetime_hrs                  1     27051 13921654 493633
+## - vm_memory_gb_bucket           4     92410 13987013 494095
+## - log(deployment_size)          1    158011 14052615 494569
+## - log(count_vm_created)         1    192925 14087529 494818
+## - vm_virtual_core_count_bucket  3    311297 14205900 495650
+## - I(p95_max_cpu^2)              1   1422020 15316624 503182</code></pre>
+<div class="sourceCode" id="cb148"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb148-1"><a href="#cb148-1" tabindex="-1"></a><span class="co"># The same search with the BIC penalty. step() still labels its column &quot;AIC&quot;,</span></span>
+<span id="cb148-2"><a href="#cb148-2" tabindex="-1"></a><span class="co"># but k = log(n) is what makes it BIC.</span></span>
+<span id="cb148-3"><a href="#cb148-3" tabindex="-1"></a>sel_bic_raw <span class="ot">=</span> <span class="fu">step</span>(model_both_raw, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
+<span id="cb148-4"><a href="#cb148-4" tabindex="-1"></a>                   <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)))</span></code></pre></div>
+<pre><code>## Start:  AIC=493592.8
+## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## 
+##                                Df Sum of Sq      RSS    AIC
+## &lt;none&gt;                                      13894604 493593
+## - p95_max_cpu                   1     19068 13913671 493718
+## - vm_category                   2     22468 13917072 493731
+## - lifetime_hrs                  1     27051 13921654 493776
+## - vm_memory_gb_bucket           4     92410 13987013 494210
+## - log(deployment_size)          1    158011 14052615 494712
+## - log(count_vm_created)         1    192925 14087529 494960
+## - vm_virtual_core_count_bucket  3    311297 14205900 495774
+## - I(p95_max_cpu^2)              1   1422020 15316624 503325</code></pre>
+<div class="sourceCode" id="cb150"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb150-1"><a href="#cb150-1" tabindex="-1"></a><span class="fu">formula</span>(sel_aic_raw)</span></code></pre></div>
 <pre><code>## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
 ##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
 ##     vm_memory_gb_bucket</code></pre>
-<div class="sourceCode" id="cb148"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb148-1"><a href="#cb148-1" tabindex="-1"></a><span class="fu">formula</span>(sel_bic_raw)</span></code></pre></div>
+<div class="sourceCode" id="cb152"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb152-1"><a href="#cb152-1" tabindex="-1"></a><span class="fu">formula</span>(sel_bic_raw)</span></code></pre></div>
 <pre><code>## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
 ##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
 ##     vm_memory_gb_bucket</code></pre>
-<div class="sourceCode" id="cb150"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb150-1"><a href="#cb150-1" tabindex="-1"></a><span class="co"># Did either search drop a term?</span></span>
-<span id="cb150-2"><a href="#cb150-2" tabindex="-1"></a><span class="fu">c</span>(<span class="at">start =</span> <span class="fu">length</span>(<span class="fu">coef</span>(model_both_raw)),</span>
-<span id="cb150-3"><a href="#cb150-3" tabindex="-1"></a>  <span class="at">aic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_aic_raw)),</span>
-<span id="cb150-4"><a href="#cb150-4" tabindex="-1"></a>  <span class="at">bic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_bic_raw)))</span></code></pre></div>
+<div class="sourceCode" id="cb154"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb154-1"><a href="#cb154-1" tabindex="-1"></a><span class="co"># Did either search drop a term?</span></span>
+<span id="cb154-2"><a href="#cb154-2" tabindex="-1"></a><span class="fu">c</span>(<span class="at">start =</span> <span class="fu">length</span>(<span class="fu">coef</span>(model_both_raw)),</span>
+<span id="cb154-3"><a href="#cb154-3" tabindex="-1"></a>  <span class="at">aic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_aic_raw)),</span>
+<span id="cb154-4"><a href="#cb154-4" tabindex="-1"></a>  <span class="at">bic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_bic_raw)))</span></code></pre></div>
 <pre><code>## start   aic   bic 
 ##    17    17    17</code></pre>
+<ul>
+<li>Neither search dropped any terms from the original model. Both
+selected formulas match the starting model, and the number of
+coefficients remains at 17 for both AIC and BIC. With 100,000
+observations, each predictor reduces error more than the penalty from
+either criterion. As a result, <code>model_both_raw</code> stays the
+same.</li>
+</ul>
 <p>The same two searches are run on the logged model. Both criteria are
 applied the same way, so the AIC and BIC results within this family can
 be compared, but not against the untransformed results above.</p>
-<div class="sourceCode" id="cb152"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb152-1"><a href="#cb152-1" tabindex="-1"></a>sel_aic_log <span class="ot">=</span> <span class="fu">step</span>(model_both_log, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>, <span class="at">trace =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb152-2"><a href="#cb152-2" tabindex="-1"></a></span>
-<span id="cb152-3"><a href="#cb152-3" tabindex="-1"></a>sel_bic_log <span class="ot">=</span> <span class="fu">step</span>(model_both_log, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
-<span id="cb152-4"><a href="#cb152-4" tabindex="-1"></a>                   <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)), <span class="at">trace =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb152-5"><a href="#cb152-5" tabindex="-1"></a></span>
-<span id="cb152-6"><a href="#cb152-6" tabindex="-1"></a><span class="fu">formula</span>(sel_aic_log)</span></code></pre></div>
+<div class="sourceCode" id="cb156"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb156-1"><a href="#cb156-1" tabindex="-1"></a>sel_aic_log <span class="ot">=</span> <span class="fu">step</span>(model_both_log, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>)</span></code></pre></div>
+<pre><code>## Start:  AIC=-12443.71
+## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## 
+##                                Df Sum of Sq    RSS    AIC
+## &lt;none&gt;                                       88271 -12444
+## - vm_virtual_core_count_bucket  3        19  88290 -12428
+## - log(lifetime_hrs)             1       328  88599 -12075
+## - vm_category                   2       528  88799 -11851
+## - log(deployment_size)          1      2328  90599  -9842
+## - log(count_vm_created)         1      3275  91546  -8803
+## - vm_memory_gb_bucket           4      4518  92789  -7460
+## - I(p95_max_cpu^2)              1     20257 108528   8214
+## - p95_max_cpu                   1     67955 156226  44643</code></pre>
+<div class="sourceCode" id="cb158"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb158-1"><a href="#cb158-1" tabindex="-1"></a>sel_bic_log <span class="ot">=</span> <span class="fu">step</span>(model_both_log, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
+<span id="cb158-2"><a href="#cb158-2" tabindex="-1"></a>                   <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)))</span></code></pre></div>
+<pre><code>## Start:  AIC=-12291.51
+## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## 
+##                                Df Sum of Sq    RSS    AIC
+## - vm_virtual_core_count_bucket  3        19  88290 -12304
+## &lt;none&gt;                                       88271 -12292
+## - log(lifetime_hrs)             1       328  88599 -11932
+## - vm_category                   2       528  88799 -11718
+## - log(deployment_size)          1      2328  90599  -9700
+## - log(count_vm_created)         1      3275  91546  -8660
+## - vm_memory_gb_bucket           4      4518  92789  -7346
+## - I(p95_max_cpu^2)              1     20257 108528   8356
+## - p95_max_cpu                   1     67955 156226  44786
+## 
+## Step:  AIC=-12304.46
+## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket
+## 
+##                         Df Sum of Sq    RSS    AIC
+## &lt;none&gt;                                88290 -12304
+## - log(lifetime_hrs)      1       334  88624 -11939
+## - vm_category            2       528  88818 -11731
+## - log(deployment_size)   1      2403  90693  -9631
+## - log(count_vm_created)  1      3318  91608  -8627
+## - I(p95_max_cpu^2)       1     20687 108977   8735
+## - vm_memory_gb_bucket    5     20913 109204   8896
+## - p95_max_cpu            1     69701 157991  45875</code></pre>
+<div class="sourceCode" id="cb160"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb160-1"><a href="#cb160-1" tabindex="-1"></a><span class="fu">formula</span>(sel_aic_log)</span></code></pre></div>
 <pre><code>## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
 ##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
 ##     vm_memory_gb_bucket</code></pre>
-<div class="sourceCode" id="cb154"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb154-1"><a href="#cb154-1" tabindex="-1"></a><span class="fu">formula</span>(sel_bic_log)</span></code></pre></div>
+<div class="sourceCode" id="cb162"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb162-1"><a href="#cb162-1" tabindex="-1"></a><span class="fu">formula</span>(sel_bic_log)</span></code></pre></div>
 <pre><code>## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
 ##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket</code></pre>
-<div class="sourceCode" id="cb156"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb156-1"><a href="#cb156-1" tabindex="-1"></a><span class="fu">c</span>(<span class="at">start =</span> <span class="fu">length</span>(<span class="fu">coef</span>(model_both_log)),</span>
-<span id="cb156-2"><a href="#cb156-2" tabindex="-1"></a>  <span class="at">aic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_aic_log)),</span>
-<span id="cb156-3"><a href="#cb156-3" tabindex="-1"></a>  <span class="at">bic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_bic_log)))</span></code></pre></div>
+<div class="sourceCode" id="cb164"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb164-1"><a href="#cb164-1" tabindex="-1"></a><span class="fu">c</span>(<span class="at">start =</span> <span class="fu">length</span>(<span class="fu">coef</span>(model_both_log)),</span>
+<span id="cb164-2"><a href="#cb164-2" tabindex="-1"></a>  <span class="at">aic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_aic_log)),</span>
+<span id="cb164-3"><a href="#cb164-3" tabindex="-1"></a>  <span class="at">bic   =</span> <span class="fu">length</span>(<span class="fu">coef</span>(sel_bic_log)))</span></code></pre></div>
 <pre><code>## start   aic   bic 
 ##    17    17    13</code></pre>
+<div class="sourceCode" id="cb166"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb166-1"><a href="#cb166-1" tabindex="-1"></a><span class="co"># Checking to see if aliasing is gone once the core factor is removed</span></span>
+<span id="cb166-2"><a href="#cb166-2" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(<span class="fu">coef</span>(sel_bic_log)))</span></code></pre></div>
+<pre><code>## [1] 0</code></pre>
+<div class="sourceCode" id="cb168"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb168-1"><a href="#cb168-1" tabindex="-1"></a><span class="co"># Checking to see how much did BIC actually gain</span></span>
+<span id="cb168-2"><a href="#cb168-2" tabindex="-1"></a><span class="fu">BIC</span>(model_both_log, sel_bic_log)</span></code></pre></div>
+<pre><code>##                df      BIC
+## model_both_log 17 271507.7
+## sel_bic_log    14 271494.8</code></pre>
+<div class="sourceCode" id="cb170"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb170-1"><a href="#cb170-1" tabindex="-1"></a><span class="fu">anova</span>(sel_bic_log, model_both_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99987 88290                                  
+## 2  99984 88271  3    19.055 7.1943 7.974e-05 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<ul>
+<li>AIC kept all 17 coefficients, while BIC removed
+<code>vm_virtual_core_count_bucket</code> and kept 13, reducing BIC from
+271507.7 to 271494.8. Removing this variable affects three estimable
+parameters instead of four because the memory level becomes estimable
+when the core factor is removed. The F-test still supports keeping the
+variable, with a value of 7.19 and a p-value of 7.974e-05, although the
+residual sum of squares changes by only 19 out of 88,290. Both models
+will be used going forward.</li>
+</ul>
+<p>Next, two interaction terms are tested. The first allows the slope
+for <code>p95_max_cpu</code> to vary by <code>vm_category</code>. This
+is because interactive workloads are high burst and have peaks much
+higher than their averages, while delay-insensitive workloads run more
+steadily. The second interaction lets the same slope vary by memory
+bucket, which is the size factor that remained after selection. Both
+terms are added to the existing model, and each is tested against its
+baseline using anova.</p>
+<div class="sourceCode" id="cb172"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb172-1"><a href="#cb172-1" tabindex="-1"></a><span class="co"># Does the slope on p95_max_cpu depend on the workload category?</span></span>
+<span id="cb172-2"><a href="#cb172-2" tabindex="-1"></a>model_int1_raw <span class="ot">=</span> <span class="fu">lm</span>(avg_cpu <span class="sc">~</span> lifetime_hrs <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb172-3"><a href="#cb172-3" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb172-4"><a href="#cb172-4" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb172-5"><a href="#cb172-5" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_category,</span>
+<span id="cb172-6"><a href="#cb172-6" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb172-7"><a href="#cb172-7" tabindex="-1"></a></span>
+<span id="cb172-8"><a href="#cb172-8" tabindex="-1"></a><span class="co"># Does it depend on machine size instead?</span></span>
+<span id="cb172-9"><a href="#cb172-9" tabindex="-1"></a>model_int2_raw <span class="ot">=</span> <span class="fu">lm</span>(avg_cpu <span class="sc">~</span> lifetime_hrs <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb172-10"><a href="#cb172-10" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb172-11"><a href="#cb172-11" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb172-12"><a href="#cb172-12" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_memory_gb_bucket,</span>
+<span id="cb172-13"><a href="#cb172-13" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb172-14"><a href="#cb172-14" tabindex="-1"></a></span>
+<span id="cb172-15"><a href="#cb172-15" tabindex="-1"></a>model_int3_raw <span class="ot">=</span> <span class="fu">lm</span>(avg_cpu <span class="sc">~</span> lifetime_hrs <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb172-16"><a href="#cb172-16" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb172-17"><a href="#cb172-17" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb172-18"><a href="#cb172-18" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_category <span class="sc">+</span></span>
+<span id="cb172-19"><a href="#cb172-19" tabindex="-1"></a>                            p95_max_cpu<span class="sc">:</span>vm_memory_gb_bucket,</span>
+<span id="cb172-20"><a href="#cb172-20" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb172-21"><a href="#cb172-21" tabindex="-1"></a></span>
+<span id="cb172-22"><a href="#cb172-22" tabindex="-1"></a><span class="fu">anova</span>(model_both_raw, model_int1_raw)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## Model 2: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category
+##   Res.Df      RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99984 13894604                                  
+## 2  99982 13776194  2    118410 429.69 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb174"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb174-1"><a href="#cb174-1" tabindex="-1"></a><span class="fu">anova</span>(model_both_raw, model_int2_raw)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## Model 2: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_memory_gb_bucket
+##   Res.Df      RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99984 13894604                                  
+## 2  99979 13566029  5    328574 484.31 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb176"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb176-1"><a href="#cb176-1" tabindex="-1"></a><span class="fu">anova</span>(model_int2_raw, model_int3_raw)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_memory_gb_bucket
+## Model 2: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+##   Res.Df      RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99979 13566029                                  
+## 2  99977 13488889  2     77141 285.88 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb178"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb178-1"><a href="#cb178-1" tabindex="-1"></a><span class="fu">AIC</span>(model_both_raw, model_int1_raw, model_int2_raw)</span></code></pre></div>
+<pre><code>##                df      AIC
+## model_both_raw 17 777230.3
+## model_int1_raw 19 776378.4
+## model_int2_raw 22 774847.1</code></pre>
+<div class="sourceCode" id="cb180"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb180-1"><a href="#cb180-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_raw, model_int1_raw, model_int2_raw)</span></code></pre></div>
+<pre><code>##                df      BIC
+## model_both_raw 17 777392.0
+## model_int1_raw 19 776559.2
+## model_int2_raw 22 775056.4</code></pre>
+<div class="sourceCode" id="cb182"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb182-1"><a href="#cb182-1" tabindex="-1"></a><span class="fu">AIC</span>(model_both_raw, model_int1_raw, model_int2_raw, model_int3_raw)</span></code></pre></div>
+<pre><code>##                df      AIC
+## model_both_raw 17 777230.3
+## model_int1_raw 19 776378.4
+## model_int2_raw 22 774847.1
+## model_int3_raw 24 774280.8</code></pre>
+<div class="sourceCode" id="cb184"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb184-1"><a href="#cb184-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_raw, model_int1_raw, model_int2_raw, model_int3_raw)</span></code></pre></div>
+<pre><code>##                df      BIC
+## model_both_raw 17 777392.0
+## model_int1_raw 19 776559.2
+## model_int2_raw 22 775056.4
+## model_int3_raw 24 774509.2</code></pre>
+<ul>
+<li>Both interactions improve the untransformed model. The category term
+has an F value of 429.69 with 2 degrees of freedom, and the memory term
+has an F value of 484.31 with 5 degrees of freedom. Including both terms
+improves the model further, adding an F value of 285.88 compared to the
+memory-only model. For the four models, AIC drops from 777230.3 to
+774280.8, and BIC drops from 777392.0 to 774509.2. The
+<code>model_int3_raw</code> is the best untransformed model.</li>
+</ul>
+<div class="sourceCode" id="cb186"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb186-1"><a href="#cb186-1" tabindex="-1"></a>model_int1_log <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb186-2"><a href="#cb186-2" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb186-3"><a href="#cb186-3" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb186-4"><a href="#cb186-4" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_category,</span>
+<span id="cb186-5"><a href="#cb186-5" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb186-6"><a href="#cb186-6" tabindex="-1"></a></span>
+<span id="cb186-7"><a href="#cb186-7" tabindex="-1"></a>model_int2_log <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb186-8"><a href="#cb186-8" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb186-9"><a href="#cb186-9" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb186-10"><a href="#cb186-10" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_memory_gb_bucket,</span>
+<span id="cb186-11"><a href="#cb186-11" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb186-12"><a href="#cb186-12" tabindex="-1"></a></span>
+<span id="cb186-13"><a href="#cb186-13" tabindex="-1"></a>model_int3_log <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb186-14"><a href="#cb186-14" tabindex="-1"></a>                      <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb186-15"><a href="#cb186-15" tabindex="-1"></a>                        vm_category <span class="sc">+</span> vm_virtual_core_count_bucket <span class="sc">+</span></span>
+<span id="cb186-16"><a href="#cb186-16" tabindex="-1"></a>                          vm_memory_gb_bucket <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_category <span class="sc">+</span></span>
+<span id="cb186-17"><a href="#cb186-17" tabindex="-1"></a>                            p95_max_cpu<span class="sc">:</span>vm_memory_gb_bucket,</span>
+<span id="cb186-18"><a href="#cb186-18" tabindex="-1"></a>                    <span class="at">data =</span> vm_s)</span>
+<span id="cb186-19"><a href="#cb186-19" tabindex="-1"></a></span>
+<span id="cb186-20"><a href="#cb186-20" tabindex="-1"></a><span class="fu">anova</span>(model_both_log, model_int1_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99984 88271                                  
+## 2  99982 83016  2    5255.3 3164.7 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb188"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb188-1"><a href="#cb188-1" tabindex="-1"></a><span class="fu">anova</span>(model_both_log, model_int2_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99984 88271                                  
+## 2  99979 71547  5     16724 4673.9 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb190"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb190-1"><a href="#cb190-1" tabindex="-1"></a><span class="fu">anova</span>(model_int2_log, model_int3_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99979 71547                                  
+## 2  99977 69068  2    2479.2 1794.4 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb192"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb192-1"><a href="#cb192-1" tabindex="-1"></a><span class="fu">AIC</span>(model_both_log, model_int1_log, model_int2_log)</span></code></pre></div>
+<pre><code>##                df      AIC
+## model_both_log 17 271346.0
+## model_int1_log 19 265211.8
+## model_int2_log 22 250350.7</code></pre>
+<div class="sourceCode" id="cb194"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb194-1"><a href="#cb194-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_log, model_int1_log, model_int2_log)</span></code></pre></div>
+<pre><code>##                df      BIC
+## model_both_log 17 271507.7
+## model_int1_log 19 265392.5
+## model_int2_log 22 250560.0</code></pre>
+<div class="sourceCode" id="cb196"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb196-1"><a href="#cb196-1" tabindex="-1"></a><span class="fu">AIC</span>(model_both_log, model_int1_log, model_int2_log, model_int3_log)</span></code></pre></div>
+<pre><code>##                df      AIC
+## model_both_log 17 271346.0
+## model_int1_log 19 265211.8
+## model_int2_log 22 250350.7
+## model_int3_log 24 246828.1</code></pre>
+<div class="sourceCode" id="cb198"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb198-1"><a href="#cb198-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_log, model_int1_log, model_int2_log, model_int3_log)</span></code></pre></div>
+<pre><code>##                df      BIC
+## model_both_log 17 271507.7
+## model_int1_log 19 265392.5
+## model_int2_log 22 250560.0
+## model_int3_log 24 247056.4</code></pre>
+<ul>
+<li>The logged models show a similar pattern, but with even bigger
+improvements. The category interaction has an F value of 3164.7, and the
+memory interaction has an F value of 4673.9. Adding the category term to
+the memory model gives another 1794.4. The residual sum of squares drops
+from 88,271 to 69,068, AIC drops from 271346.0 to 246828.1, and BIC
+drops from 271507.7 to 247056.4. The model_int3_log is the best logged
+model.</li>
+</ul>
+<p>Model selection was previously conducted on models without
+interaction terms. Since the inclusion of interaction terms alters the
+contribution of the remaining variables, the previous results cannot be
+assumed to apply to the expanded models. Therefore, the backward
+selection procedure using the BIC penalty is repeated on the best model
+within each model family.</p>
+<div class="sourceCode" id="cb200"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb200-1"><a href="#cb200-1" tabindex="-1"></a><span class="co"># Final selection pass with the interactions in place</span></span>
+<span id="cb200-2"><a href="#cb200-2" tabindex="-1"></a>sel_final_raw <span class="ot">=</span> <span class="fu">step</span>(model_int3_raw, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
+<span id="cb200-3"><a href="#cb200-3" tabindex="-1"></a>                     <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)))</span></code></pre></div>
+<pre><code>## Start:  AIC=490709.9
+## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+## 
+##                                   Df Sum of Sq      RSS    AIC
+## &lt;none&gt;                                         13488889 490710
+## - lifetime_hrs                     1     22015 13510904 490861
+## - p95_max_cpu:vm_category          2     77141 13566029 491257
+## - log(deployment_size)             1    145986 13634875 491775
+## - log(count_vm_created)            1    177598 13666487 492006
+## - p95_max_cpu:vm_memory_gb_bucket  5    287305 13776194 492760
+## - vm_virtual_core_count_bucket     3    372543 13861432 493400
+## - I(p95_max_cpu^2)                 1   1363693 14852582 500329</code></pre>
+<div class="sourceCode" id="cb202"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb202-1"><a href="#cb202-1" tabindex="-1"></a><span class="fu">formula</span>(sel_final_raw)</span></code></pre></div>
+<pre><code>## avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket</code></pre>
+<div class="sourceCode" id="cb204"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb204-1"><a href="#cb204-1" tabindex="-1"></a>sel_final_log <span class="ot">=</span> <span class="fu">step</span>(model_int3_log, <span class="at">direction =</span> <span class="st">&quot;backward&quot;</span>,</span>
+<span id="cb204-2"><a href="#cb204-2" tabindex="-1"></a>                     <span class="at">k =</span> <span class="fu">log</span>(<span class="fu">nrow</span>(vm_s)))</span></code></pre></div>
+<pre><code>## Start:  AIC=-36742.82
+## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+## 
+##                                   Df Sum of Sq   RSS    AIC
+## &lt;none&gt;                                         69068 -36743
+## - vm_virtual_core_count_bucket     3     271.1 69339 -36386
+## - log(lifetime_hrs)                1     431.7 69500 -36131
+## - log(deployment_size)             1    1525.6 70594 -34569
+## - log(count_vm_created)            1    2206.3 71275 -33610
+## - p95_max_cpu:vm_category          2    2479.2 71547 -33239
+## - p95_max_cpu:vm_memory_gb_bucket  5   13947.6 83016 -18407
+## - I(p95_max_cpu^2)                 1   14423.1 83491 -17790</code></pre>
+<div class="sourceCode" id="cb206"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb206-1"><a href="#cb206-1" tabindex="-1"></a><span class="fu">formula</span>(sel_final_log)</span></code></pre></div>
+<pre><code>## log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket</code></pre>
+<ul>
+<li>A final backward elimination step using the BIC penalty did not
+remove any variables from either interaction model, resulting in both
+selected formulas remaining identical to their initial specifications.
+This outcome contrasts with previous results, where the BIC criterion
+removed vm_virtual_core_count_bucket from the logged model prior to the
+inclusion of any interaction terms. After adding the memory interaction,
+the core factor retains its parameters, leading to the retention of both
+size factors in the final models.</li>
+</ul>
+<div class="sourceCode" id="cb208"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb208-1"><a href="#cb208-1" tabindex="-1"></a>model_raw_no_core <span class="ot">=</span> <span class="fu">lm</span>(avg_cpu <span class="sc">~</span> lifetime_hrs <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb208-2"><a href="#cb208-2" tabindex="-1"></a>                    <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb208-3"><a href="#cb208-3" tabindex="-1"></a>                      vm_category <span class="sc">+</span> vm_memory_gb_bucket, <span class="at">data =</span> vm_s)</span>
+<span id="cb208-4"><a href="#cb208-4" tabindex="-1"></a></span>
+<span id="cb208-5"><a href="#cb208-5" tabindex="-1"></a>model_raw_no_memory <span class="ot">=</span> <span class="fu">lm</span>(avg_cpu <span class="sc">~</span> lifetime_hrs <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span></span>
+<span id="cb208-6"><a href="#cb208-6" tabindex="-1"></a>                       <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb208-7"><a href="#cb208-7" tabindex="-1"></a>                      vm_category <span class="sc">+</span> vm_virtual_core_count_bucket, <span class="at">data =</span> vm_s)</span>
+<span id="cb208-8"><a href="#cb208-8" tabindex="-1"></a></span>
+<span id="cb208-9"><a href="#cb208-9" tabindex="-1"></a><span class="fu">AIC</span>(model_raw_no_core, model_raw_no_memory)</span></code></pre></div>
+<pre><code>##                     df      AIC
+## model_raw_no_core   14 779440.0
+## model_raw_no_memory 13 777885.1</code></pre>
+<div class="sourceCode" id="cb210"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb210-1"><a href="#cb210-1" tabindex="-1"></a><span class="fu">BIC</span>(model_raw_no_core, model_raw_no_memory)</span></code></pre></div>
+<pre><code>##                     df      BIC
+## model_raw_no_core   14 779573.1
+## model_raw_no_memory 13 778008.8</code></pre>
+<div class="sourceCode" id="cb212"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb212-1"><a href="#cb212-1" tabindex="-1"></a><span class="fu">AIC</span>(model_both_raw, model_raw_no_core, model_raw_no_memory)</span></code></pre></div>
+<pre><code>##                     df      AIC
+## model_both_raw      17 777230.3
+## model_raw_no_core   14 779440.0
+## model_raw_no_memory 13 777885.1</code></pre>
+<div class="sourceCode" id="cb214"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb214-1"><a href="#cb214-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_raw, model_raw_no_memory, model_raw_no_core)</span></code></pre></div>
+<pre><code>##                     df      BIC
+## model_both_raw      17 777392.0
+## model_raw_no_memory 13 778008.8
+## model_raw_no_core   14 779573.1</code></pre>
+<div class="sourceCode" id="cb216"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb216-1"><a href="#cb216-1" tabindex="-1"></a><span class="fu">anova</span>(model_raw_no_core, model_both_raw)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket
+## Model 2: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+##   Res.Df      RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99987 14205900                                  
+## 2  99984 13894604  3    311297 746.69 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb218"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb218-1"><a href="#cb218-1" tabindex="-1"></a><span class="fu">anova</span>(model_raw_no_memory, model_both_raw)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket
+## Model 2: avg_cpu ~ lifetime_hrs + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+##   Res.Df      RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99988 13987013                                  
+## 2  99984 13894604  4     92410 166.24 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<ul>
+<li>If either size factor is removed, the untransformed model performs
+worse. When the core buckets are dropped, the AIC increases from
+777230.3 to 779440.0. Dropping the memory buckets raises the AIC to
+777885.1. The BIC results show the same ranking. Both nested F tests
+reject the null hypothesis, with values of 746.69 on 3 degrees of
+freedom for the core factor and 166.24 on 4 for memory. Since neither
+factor is redundant, both are kept in the model.</li>
+</ul>
+<div class="sourceCode" id="cb220"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb220-1"><a href="#cb220-1" tabindex="-1"></a>model_log_no_core <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) <span class="sc">+</span> <span class="fu">log</span>(deployment_size) </span>
+<span id="cb220-2"><a href="#cb220-2" tabindex="-1"></a>                       <span class="sc">+</span> <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) </span>
+<span id="cb220-3"><a href="#cb220-3" tabindex="-1"></a>                       <span class="sc">+</span> vm_category <span class="sc">+</span> vm_memory_gb_bucket, <span class="at">data =</span> vm_s)</span>
+<span id="cb220-4"><a href="#cb220-4" tabindex="-1"></a></span>
+<span id="cb220-5"><a href="#cb220-5" tabindex="-1"></a>model_log_no_memory <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) </span>
+<span id="cb220-6"><a href="#cb220-6" tabindex="-1"></a>                         <span class="sc">+</span> <span class="fu">log</span>(deployment_size) <span class="sc">+</span> <span class="fu">log</span>(count_vm_created)</span>
+<span id="cb220-7"><a href="#cb220-7" tabindex="-1"></a>                         <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> vm_category <span class="sc">+</span> </span>
+<span id="cb220-8"><a href="#cb220-8" tabindex="-1"></a>                           vm_virtual_core_count_bucket, <span class="at">data =</span> vm_s)</span>
+<span id="cb220-9"><a href="#cb220-9" tabindex="-1"></a></span>
+<span id="cb220-10"><a href="#cb220-10" tabindex="-1"></a><span class="fu">AIC</span>(model_both_log, model_log_no_core, model_log_no_memory)</span></code></pre></div>
+<pre><code>##                     df      AIC
+## model_both_log      17 271346.0
+## model_log_no_core   14 271361.6
+## model_log_no_memory 13 276329.4</code></pre>
+<div class="sourceCode" id="cb222"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb222-1"><a href="#cb222-1" tabindex="-1"></a><span class="fu">BIC</span>(model_both_log, model_log_no_core, model_log_no_memory)</span></code></pre></div>
+<pre><code>##                     df      BIC
+## model_both_log      17 271507.7
+## model_log_no_core   14 271494.8
+## model_log_no_memory 13 276453.1</code></pre>
+<div class="sourceCode" id="cb224"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb224-1"><a href="#cb224-1" tabindex="-1"></a><span class="fu">anova</span>(model_log_no_core, model_both_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99987 88290                                  
+## 2  99984 88271  3    19.055 7.1943 7.974e-05 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<div class="sourceCode" id="cb226"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb226-1"><a href="#cb226-1" tabindex="-1"></a><span class="fu">anova</span>(model_log_no_memory, model_both_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99988 92789                                  
+## 2  99984 88271  4    4517.8 1279.3 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+<ul>
+<li>The two criteria disagree in the logged family. AIC prefers keeping
+both factors at 271346.0, versus 271361.6 without the core buckets,
+while BIC prefers dropping them at 271494.8, versus 271507.7. Removing
+the memory buckets is far worse under either criterion, at 276329.4 and
+276453.1 with an F of 1279.3 on 4 degrees of freedom. This reverses the
+untransformed family, where the core factor mattered more.</li>
+</ul>
+<div class="sourceCode" id="cb228"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb228-1"><a href="#cb228-1" tabindex="-1"></a>model_int3_log_clean <span class="ot">=</span> <span class="fu">lm</span>(<span class="fu">log</span>(avg_cpu) <span class="sc">~</span> <span class="fu">log</span>(lifetime_hrs) <span class="sc">+</span> <span class="fu">log</span>(deployment_size)</span>
+<span id="cb228-2"><a href="#cb228-2" tabindex="-1"></a>                          <span class="sc">+</span> <span class="fu">log</span>(count_vm_created) <span class="sc">+</span> p95_max_cpu <span class="sc">+</span> <span class="fu">I</span>(p95_max_cpu<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb228-3"><a href="#cb228-3" tabindex="-1"></a>                          <span class="sc">+</span> vm_category <span class="sc">+</span> vm_memory_gb_bucket</span>
+<span id="cb228-4"><a href="#cb228-4" tabindex="-1"></a>                          <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_category <span class="sc">+</span> p95_max_cpu<span class="sc">:</span>vm_memory_gb_bucket,</span>
+<span id="cb228-5"><a href="#cb228-5" tabindex="-1"></a>                          <span class="at">data =</span> vm_s)</span>
+<span id="cb228-6"><a href="#cb228-6" tabindex="-1"></a></span>
+<span id="cb228-7"><a href="#cb228-7" tabindex="-1"></a><span class="fu">AIC</span>(model_int3_log, model_int3_log_clean)</span></code></pre></div>
+<pre><code>##                      df      AIC
+## model_int3_log       24 246828.1
+## model_int3_log_clean 21 247213.8</code></pre>
+<div class="sourceCode" id="cb230"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb230-1"><a href="#cb230-1" tabindex="-1"></a><span class="fu">BIC</span>(model_int3_log, model_int3_log_clean)</span></code></pre></div>
+<pre><code>##                      df      BIC
+## model_int3_log       24 247056.4
+## model_int3_log_clean 21 247413.5</code></pre>
+<div class="sourceCode" id="cb232"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb232-1"><a href="#cb232-1" tabindex="-1"></a><span class="fu">anova</span>(model_int3_log_clean, model_int3_log)</span></code></pre></div>
+<pre><code>## Analysis of Variance Table
+## 
+## Model 1: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_memory_gb_bucket + 
+##     p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+## Model 2: log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) + log(count_vm_created) + 
+##     p95_max_cpu + I(p95_max_cpu^2) + vm_category + vm_virtual_core_count_bucket + 
+##     vm_memory_gb_bucket + p95_max_cpu:vm_category + p95_max_cpu:vm_memory_gb_bucket
+##   Res.Df   RSS Df Sum of Sq      F    Pr(&gt;F)    
+## 1  99980 69339                                  
+## 2  99977 69068  3    271.06 130.79 &lt; 2.2e-16 ***
+## ---
+## Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
 </div>
 <div id="reference" class="section level2">
 <h2>Reference</h2>
