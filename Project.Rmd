@@ -24,7 +24,7 @@ knitr::opts_chunk$set(echo = TRUE)
 This project will be conducted, using the **vmtable trace**, **subscriptions 
 trace**, and **deployment trace** from the **Azure Public Dataset V2**, published by Microsoft in the AzurePublicDataset repository on GitHub (https://github.com/Azure/AzurePublicDataset/releases/tag/dataset-v2). The dataset is a sanitized, representative subset of Microsoft Azure's first-party virtual machine workload in one geographical region, collected over 30 consecutive days in 2019 and released under a CC-BY license. The data contains 2,695,548 observations on virtual machines from 6,687 Azure customer subscriptions, including average, maximum, and 95th-percentile CPU utilization, VM category, virtual core count, memory size, and creation/deletion time stamps. Each observation represents one virtual machine's full lifetime within the trace.<br>
 
-The goal of this analysis is to predict Azure's virtual machine's average CPU utilization (`avg_cpu`) from a mix of continuous and categorical predictors. The continuous predictors are VM lifetime (from the creation and deletion time stamps), deployment size, subscription VM count, and 95-percentile max CPU. The categorical predictors are VM category, virtual core count bucket, and memory size bucket--treated as factors because each takes only a small set of discrete values. This analysis of VM characteristics can help predict the average CPU usage and assist with **cloud capacity planning**.
+The goal of this analysis is to explain differences in a Azure's virtual machine's average CPU utilization (`avg_cpu`) using both continuous and categorical predictors. The continuous predictors include VM lifetime (calculated from creation and deletion timestamps), deployment size, subscription VM count, and the 95th-percentile max CPU. The categorical predictors are VM category, virtual core count bucket, and memory size bucket. These are treated as factors since each has only a small set of discrete values. One predictor needs a note up front:`p95_max_cpu` is measured over the same period as the response, so it is not available when a VM is first set up. As a result, this model explains utilization based on configuration and observed workload, rather than predicting it at deployment. Later on in Step 5, we will use aconfiguration-only model without `p95_max_cpu` to show what information is missing when only deployment-time data is available. This analysis of VM characteristics can help predict the average CPU usage and assist with **cloud capacity planning**.
 
 ### Schema
 
@@ -449,10 +449,122 @@ min(exp(fitted(model_log)))
 
 - The untransformed model had lower cross-validated prediction errors on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In comparison, the logged model had higher errors of 18.27 and 10.16. However, the untransformed model produced 21,751 negative fitted values, with a minimum of −21.73%, which does not make sense for CPU utilization. The logged model only produced positive fitted values, with a minimum of 0.124%, and its residual diagnostics were much better. Since the raw model predicts more accurately but the logged model better meets regression assumptions and keeps responses within valid bounds, both models will be considered further in Step 5.
 
-```{r}
+## Model Improvement
+
+**5. Consider multiple other ways to improve the model.** This is the fun “project” part. This is very open ended, and will vary by dataset and group. This is a substantial part of your project grade, so try a lot of things! (You will be graded on effort). To get started, you can remove variables to see if they will improve your model. Consider using the built in model selection techniques using AIC/BIC. After that, create different models by trying various other additions using your variables, such as interaction terms, polynomials, etc.<br>
+
+Step 4 finished with two models, each performing best in different ways. Both are kept, and every improvement is applied to each one. If we only worked on one, we would end up comparing a tuned model to an untuned one. The same steps are followed for both: first, we use the transformations found during exploratory analysis, then automated selection with AIC and BIC, then add interaction terms, and finally test a model that only uses information available before a VM runs. Since the two model types have different responses, we only compare AIC, BIC, and adjusted R2 within each type. The only way to compare the two types is by using cross-validated RMSE on the CPU scale.
+
+Exploratory analysis suggested two possible changes. First, the plot of `p95_max_cpu` against the response showed a curve instead of a straight line, suggesting a squared term. Second, `deployment_size` and `count_vm_created` had skewness values of 1.96 and 1.98, but these dropped to near zero after logging. We add each change to the untransformed model separately and then together. The squared term is nested inside the baseline model, so we test it with anova(). When we replace a predictor with its logged version, the number of parameters stays the same, so we compare models using AIC, BIC, and adjusted R².
+
+```{r model_improv1}
+
+# Two transformations flagged in the EDA, applied to BOTH Step 4 baselines.
+# sq   = squared p95_max_cpu (the curved panel in rwp)
+# logx = the two joined predictors entered on the log scale (skew 1.96 and 1.98)
+# Squared p95_max_cpu, motivated by the curved panel in rwp
+model_sq_raw = lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
+                p95_max_cpu + I(p95_max_cpu^2) + vm_category + 
+                vm_virtual_core_count_bucket + vm_memory_gb_bucket, data = vm_s)
+
+# The two joined predictors on the log scale, skewness 1.96 and 1.98
+model_logx_raw = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
+                  log(count_vm_created) + p95_max_cpu + vm_category +
+                   vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+                    data = vm_s)
+
+# Both changes together
+model_both_raw = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
+                  log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
+                    vm_category + vm_virtual_core_count_bucket +
+                      vm_memory_gb_bucket, data = vm_s)
+
+model_sq_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size +
+                count_vm_created + p95_max_cpu + I(p95_max_cpu^2) +
+                  vm_category + vm_virtual_core_count_bucket +
+                    vm_memory_gb_bucket, data = vm_s)
+
+model_logx_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
+                  log(count_vm_created) + p95_max_cpu + vm_category +
+                    vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+                      data = vm_s)
+
+model_both_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
+                  log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
+                    vm_category + vm_virtual_core_count_bucket +
+                        vm_memory_gb_bucket, data = vm_s)
+
+
+# The squared term is nested inside its baseline, so it gets an F-test in each family
+anova(model_raw, model_sq_raw)
+anova(model_log, model_sq_log)
 
 ```
- 
+- The squared term is significant, with an F value of 10,129 and a p-value below 2.2e-16. It increases the adjusted R2 from 0.5649 to 0.6049. Logging the two joined predictors has little effect by itself, raising adjusted R2 only to 0.5656. When both changes are applied, the model achieves the lowest AIC at 777230.3 and the lowest BIC at 777392.0. Therefore, `model_both_raw` is selected for further analysis.
+
+
+We then applied the same three changes to the logged model. The tests are the same, but these values cannot be compared with the ones above because the response here is log(avg_cpu) instead of avg_cpu. The squared term is especially important in this group, since the curve that led us to add it was seen against the logged response.
+
+```{r model_improv2}
+# Rescaling a predictor is not nested, so those are compared by AIC and BIC.
+# These are compared within a family only, since the two families have different responses.
+AIC(model_raw, model_sq_raw, model_logx_raw, model_both_raw)
+BIC(model_raw, model_sq_raw, model_logx_raw, model_both_raw)
+
+AIC(model_log, model_sq_log, model_logx_log, model_both_log)
+BIC(model_log, model_sq_log, model_logx_log, model_both_log)
+
+# Adjusted R2
+c(raw      = summary(model_raw)$adj.r.squared,
+  sq_raw   = summary(model_sq_raw)$adj.r.squared,
+  logx_raw = summary(model_logx_raw)$adj.r.squared,
+  both_raw = summary(model_both_raw)$adj.r.squared)
+
+c(log      = summary(model_log)$adj.r.squared,
+  sq_log   = summary(model_sq_log)$adj.r.squared,
+  logx_log = summary(model_logx_log)$adj.r.squared,
+  both_log = summary(model_both_log)$adj.r.squared)
+```
+- The squared term is also significant here, with an F value of 26,645, and it raises the adjusted R² from 0.7554 to 0.8069. Logging the two joined predictors has a bigger impact in this family than in the untransformed one, reaching 0.7710 on its own. When both changes are combined, the model achieves the lowest AIC (271346.0), the lowest BIC (271507.7), and an adjusted R² of 0.8137. As a result, model_both_log is used for further analysis.
+
+After finishing the transformations, the next step is to use automated selection. Backward selection starts with all terms in the model and removes the one that most improves the criterion when taken out. This process repeats until removing any more terms does not help. The method is run twice: once with the AIC penalty of two per parameter, and once with the BIC penalty of log(n), which is about 11.5 for this sample size. Only the final selected model is shown, and the search log is hidden.
+
+```{r model_improv3}
+# Backward selection from the winner of the transformation step.
+# trace = FALSE keeps the search log out of the knit.
+sel_aic_raw = step(model_both_raw, direction = "backward", trace = FALSE)
+
+# The same search with the BIC penalty. step() still labels its column "AIC",
+# but k = log(n) is what makes it BIC.
+sel_bic_raw = step(model_both_raw, direction = "backward",
+                   k = log(nrow(vm_s)), trace = FALSE)
+
+formula(sel_aic_raw)
+formula(sel_bic_raw)
+
+# Did either search drop a term?
+c(start = length(coef(model_both_raw)),
+  aic   = length(coef(sel_aic_raw)),
+  bic   = length(coef(sel_bic_raw)))
+```
+
+
+The same two searches are run on the logged model. Both criteria are applied the same way, so the AIC and BIC results within this family can be compared, but not against the untransformed results above.
+
+```{r model_improv4}
+sel_aic_log = step(model_both_log, direction = "backward", trace = FALSE)
+
+sel_bic_log = step(model_both_log, direction = "backward",
+                   k = log(nrow(vm_s)), trace = FALSE)
+
+formula(sel_aic_log)
+formula(sel_bic_log)
+
+c(start = length(coef(model_both_log)),
+  aic   = length(coef(sel_aic_log)),
+  bic   = length(coef(sel_bic_log)))
+```
+
 ## Reference
 
 
