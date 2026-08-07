@@ -24,7 +24,7 @@ knitr::opts_chunk$set(echo = TRUE)
 This project will be conducted, using the **vmtable trace**, **subscriptions 
 trace**, and **deployment trace** from the **Azure Public Dataset V2**, published by Microsoft in the AzurePublicDataset repository on GitHub (https://github.com/Azure/AzurePublicDataset/releases/tag/dataset-v2). The dataset is a sanitized, representative subset of Microsoft Azure's first-party virtual machine workload in one geographical region, collected over 30 consecutive days in 2019 and released under a CC-BY license. The data contains 2,695,548 observations on virtual machines from 6,687 Azure customer subscriptions, including average, maximum, and 95th-percentile CPU utilization, VM category, virtual core count, memory size, and creation/deletion time stamps. Each observation represents one virtual machine's full lifetime within the trace.<br>
 
-The goal of this analysis is to explain differences in a Azure's virtual machine's average CPU utilization (`avg_cpu`) using both continuous and categorical predictors. The continuous predictors include VM lifetime (calculated from creation and deletion timestamps), deployment size, subscription VM count, and the 95th-percentile max CPU. The categorical predictors are VM category, virtual core count bucket, and memory size bucket. These are treated as factors since each has only a small set of discrete values. One predictor needs a note up front:`p95_max_cpu` is measured over the same period as the response, so it is not available when a VM is first set up. As a result, this model explains utilization based on configuration and observed workload, rather than predicting it at deployment. Later on in Step 5, we will use aconfiguration-only model without `p95_max_cpu` to show what information is missing when only deployment-time data is available. This analysis of VM characteristics can help predict the average CPU usage and assist with **cloud capacity planning**.
+The goal of this analysis is to explain differences in an Azure virtual machine's average CPU utilization (`avg_cpu`) using both continuous and categorical predictors. The continuous predictors include VM lifetime (calculated from creation and deletion timestamps), deployment size, subscription VM count, and the 95th-percentile max CPU. The categorical predictors are VM category, virtual core count bucket, and memory size bucket. These are treated as factors since each has only a small set of discrete values. One predictor needs a note up front:`p95_max_cpu` is measured over the same period as the response, so it is not available when a VM is first set up. As a result, this model explains utilization based on configuration and observed workload, rather than predicting it at deployment. Later on in Step 5, we will use a configuration-only model without `p95_max_cpu` to show what information is missing when only deployment-time data is available. This analysis of VM characteristics can help explain average CPU usage and inform **cloud capacity planning**.
 
 ### Schema
 
@@ -152,11 +152,11 @@ sum(azure_vm_table$timestamp_vm_deleted <
 
 **Preparing the analysis: Joining Tables**
 
-Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `counted_vms_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner joing and would silently drop any VM whose ID have no match in a companion table, whereas `left_join()` keeps every VM and marks unmatched values as NA.
+Before we start plotting, we need to join the three tables and make them easier to work using the `library(dplyr)` function. Our predictors are spread across three files linked by the ID columns, so this calls for a mutating join. Of the four available in dplyr, we use left_join(), which is preferred because "the output will always have the same rows as x, the data frame you're joining to," and its "primary use is to add in additional metadata" (Wickham et al., n.d.). That is exactly our situation: `azure_vm_table` defines our observations, and we will attach `deployment_size` from the deployment data set and `count_vm_created` from the subscription table onto each VM. We could have used `merge()` for the joining of these data sets, but it defaults to an inner join and would silently drop any VM whose ID has no match in a companion table, whereas `left_join()` keeps every VM and marks unmatched values as NA.
 
-The full vmtable is over 2 million rows. This is too large to plot efficiently and can make almost any hypothesis test appear significant just because of the sample size. To address this, we will be using a seeded random sample of 100,00 rows. We will treat this sampling as part of our since a random sample can represent the full trace. 
+The full vmtable is over 2 million rows. This is too large to plot efficiently and can make almost any hypothesis test appear significant just because of the sample size. To address this, we will be using a seeded random sample of 100,000 rows. We will treat this sampling as part of our methodology, since a random sample can represent the full trace.
 
-```{r  Join_tables}
+```{r Join_tables, message = FALSE}
 library(dplyr)
 azure_vm_joined = azure_vm_table %>% 
   left_join(deployments, by ="deployment_id") %>% 
@@ -169,11 +169,11 @@ azure_vm_joined$lifetime_hrs = (azure_vm_joined$timestamp_vm_deleted -
 nrow(azure_vm_joined) == nrow(azure_vm_table)
 colSums(is.na(azure_vm_joined[, c("deployment_size", "count_vm_created")]))
 
-# Confirm observations that cannot be log-transformed
-sum(azure_vm_joined$lifetime_hrs <= 0)   
-sum(azure_vm_joined$avg_cpu <= 0) 
+# Count the censoring artifacts and the idle VMs
+sum(azure_vm_joined$lifetime_hrs <= 0)
+sum(azure_vm_joined$avg_cpu <= 0)
 
-# Exclue observations that cannot be log-transformed,
+# Exclude them once, so every model is compared on identical rows
 azure_vm_eligible = subset(azure_vm_joined, avg_cpu > 0 & lifetime_hrs > 0)
 nrow(azure_vm_eligible)
 
@@ -184,7 +184,7 @@ vm_s = azure_vm_eligible[sample(nrow(azure_vm_eligible), 100000), ]
 nrow(vm_s)
 
 ```
-- The join operation included both metadata columns and did not add, remove, or duplicate any rows. There were no NA values, which shows that each virtual machine (VM) matched a deployment and a subscription. After removing 144,461 VMs with nonpositive lifetime because of the 30-day trace limit, and 109 idle VMs with zero average CPU, 2 million valid observations were left. From these, a seeded random sample of exactly 100,000 was chosen. 
+- The join operation included both metadata columns and did not add, remove, or duplicate any rows. There were no NA values, which shows that each virtual machine (VM) matched a deployment and a subscription. After removing 144,461 VMs with nonpositive lifetime because of the 30-day trace limit, and 109 idle VMs with zero average CPU, 2,551,061 valid observations were left. From these, a seeded random sample of exactly 100,000 was chosen. 
 
 ## Exploratory Data Analysis (EDA).
 **3. Do a quick exploratory data analysis (EDA).** Plot the data various ways, get some summary statistics, look for outliers, check to see if you can identify potential issues with multicollinearity, see if anything may possibly be a candidate for a transformation in the future, etc. Think of this as a pre-diagnostics step.
@@ -322,7 +322,7 @@ par(mfrow = c(1, 1))
 
 **Relationships among continuous predictors:**
 
-For multicollinearity, predictors with similar information can increase standard errors and make it difficult to interpret individual coefficients. We calculate correlations using the same scale as in the model, so `lifetime_hrs` is measured on the log scale. To accompany the correlations, we also use a scatterplot matrix on a smaller subsample, since correlations only show the linear part of the relationship.
+For multicollinearity, predictors with similar information can increase standard errors and make it difficult to interpret individual coefficients. We calculate correlations using the same scale as in the model, so `lifetime_hrs` is measured on the log scale. To accompany the correlations, we also plot the strongest pair directly, since a correlation only captures the linear part of a relationship.
 
 ```{r racp}
 # Correlations use the scale each predictor enters the model
@@ -404,7 +404,7 @@ alias(model_raw)
 ```
 - Both models report `vm_memory_gb_bucket>64` as not available (NA), and the alias() function indicates that this category is identical to the >24 core level. The untransformed model yields an R² of 0.565 with residuals ranging from -37.5 to 71.8, whereas the logged model produces an R² of 0.7554 with residuals between -4.48 and 3.35. These R2 values are not directly comparable because the response variables are measured on different scales. Additionally, the lifetime coefficient changes sign between the two model fits.
 
-```{r full_diag}
+```{r full_cv}
 set.seed(420)
 folds = sample(rep(1:10, length.out = nrow(vm_s)))
 se_raw = numeric(0)
@@ -447,6 +447,45 @@ min(fitted(model_raw))
 min(exp(fitted(model_log)))
 ```
 
+```{r full_diag}
+set.seed(420)
+qq_raw = sample(resid(model_raw), 5000)
+qq_log = sample(resid(model_log), 5000)
+
+par(mfrow = c(2, 2))
+
+plot(fitted(model_raw), resid(model_raw), pch = 16, cex = 0.4,
+     col = rgb(0.73, 0.46, 0.09, 0.10),
+     xlab = "Fitted", ylab = "Residuals",
+     main = "Untransformed: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+qqnorm(qq_raw, pch = 16, cex = 0.5, col = rgb(0.73, 0.46, 0.09, 0.35),
+       main = "Untransformed: Normal Q-Q")
+qqline(qq_raw, lwd = 2)
+
+plot(fitted(model_log), resid(model_log), pch = 16, cex = 0.4,
+     col = rgb(0.33, 0.23, 0.72, 0.10),
+     xlab = "Fitted", ylab = "Residuals",
+     main = "Logged: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+qqnorm(qq_log, pch = 16, cex = 0.5, col = rgb(0.33, 0.23, 0.72, 0.35),
+       main = "Logged: Normal Q-Q")
+qqline(qq_log, lwd = 2)
+
+par(mfrow = c(1, 1))
+
+# The memory factor is dropped from both VIF fits because its top level is aliased
+library(faraway)
+vif(lm(avg_cpu ~ lifetime_hrs + deployment_size + count_vm_created +
+         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
+       data = vm_s))
+
+vif(lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size + count_vm_created +
+         p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
+       data = vm_s))
+```
 - The untransformed model had lower cross-validated prediction errors on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In comparison, the logged model had higher errors of 18.27 and 10.16. However, the untransformed model produced 21,751 negative fitted values, with a minimum of −21.73%, which does not make sense for CPU utilization. The logged model only produced positive fitted values, with a minimum of 0.124%, and its residual diagnostics were much better. Since the raw model predicts more accurately but the logged model better meets regression assumptions and keeps responses within valid bounds, both models will be considered further in Step 5.
 
 ## Model Improvement
@@ -454,6 +493,8 @@ min(exp(fitted(model_log)))
 **5. Consider multiple other ways to improve the model.** This is the fun “project” part. This is very open ended, and will vary by dataset and group. This is a substantial part of your project grade, so try a lot of things! (You will be graded on effort). To get started, you can remove variables to see if they will improve your model. Consider using the built in model selection techniques using AIC/BIC. After that, create different models by trying various other additions using your variables, such as interaction terms, polynomials, etc.<br>
 
 Step 4 finished with two models, each performing best in different ways. Both are kept, and every improvement is applied to each one. If we only worked on one, we would end up comparing a tuned model to an untuned one. The same steps are followed for both: first, we use the transformations found during exploratory analysis, then automated selection with AIC and BIC, then add interaction terms, and finally test a model that only uses information available before a VM runs. Since the two model types have different responses, we only compare AIC, BIC, and adjusted R2 within each type. The only way to compare the two types is by using cross-validated RMSE on the CPU scale.
+
+### Transformation and Model Improvement Testing
 
 Exploratory analysis suggested two possible changes. First, the plot of `p95_max_cpu` against the response showed a curve instead of a straight line, suggesting a squared term. Second, `deployment_size` and `count_vm_created` had skewness values of 1.96 and 1.98, but these dropped to near zero after logging. We add each change to the untransformed model separately and then together. The squared term is nested inside the baseline model, so we test it with anova(). When we replace a predictor with its logged version, the number of parameters stays the same, so we compare models using AIC, BIC, and adjusted R².
 
@@ -528,16 +569,19 @@ c(log      = summary(model_log)$adj.r.squared,
 ```
 - The squared term is also significant here, with an F value of 26,645, and it raises the adjusted R² from 0.7554 to 0.8069. Logging the two joined predictors has a bigger impact in this family than in the untransformed one, reaching 0.7710 on its own. When both changes are combined, the model achieves the lowest AIC (271346.0), the lowest BIC (271507.7), and an adjusted R² of 0.8137. As a result, model_both_log is used for further analysis.
 
+Logging the two joined predictors is the one change that did essentially nothing on the untransformed scale, moving adjusted R² from 0.5649 to 0.5656 while the same change moved the logged model from 0.7554 to 0.7710. It is kept in both families so that the two remain directly comparable, but on its own it is an example of a technique that did not improve the untransformed model.
+
 After finishing the transformations, the next step is to use automated selection. Backward selection starts with all terms in the model and removes the one that most improves the criterion when taken out. This process repeats until removing any more terms does not help. The method is run twice: once with the AIC penalty of two per parameter, and once with the BIC penalty of log(n), which is about 11.5 for this sample size. Only the final selected model is shown, and the search log is hidden.
 
-```{r model_improv3}
+```{r model_improv3, cache = TRUE}
 # Backward selection from the winner of the transformation step.
-sel_aic_raw = step(model_both_raw, direction = "backward")
+# trace = FALSE keeps the search log out of the knit.
+sel_aic_raw = step(model_both_raw, direction = "backward", trace = FALSE)
 
 # The same search with the BIC penalty. step() still labels its column "AIC",
 # but k = log(n) is what makes it BIC.
 sel_bic_raw = step(model_both_raw, direction = "backward",
-                   k = log(nrow(vm_s)))
+                   k = log(nrow(vm_s)), trace = FALSE)
 
 formula(sel_aic_raw)
 formula(sel_bic_raw)
@@ -551,11 +595,11 @@ c(start = length(coef(model_both_raw)),
 
 The same two searches are run on the logged model. Both criteria are applied the same way, so the AIC and BIC results within this family can be compared, but not against the untransformed results above.
 
-```{r model_improv4}
-sel_aic_log = step(model_both_log, direction = "backward")
+```{r model_improv4, cache = TRUE}
+sel_aic_log = step(model_both_log, direction = "backward", trace = FALSE)
 
 sel_bic_log = step(model_both_log, direction = "backward",
-                   k = log(nrow(vm_s)))
+                   k = log(nrow(vm_s)), trace = FALSE)
 
 formula(sel_aic_log)
 formula(sel_bic_log)
@@ -573,7 +617,9 @@ anova(sel_bic_log, model_both_log)
 ```
 - AIC kept all 17 coefficients, while BIC removed `vm_virtual_core_count_bucket` and kept 13, reducing BIC from 271507.7 to 271494.8. Removing this variable affects three estimable parameters instead of four because the memory level becomes estimable when the core factor is removed. The F-test still supports keeping the variable, with a value of 7.19 and a p-value of 7.974e-05, although the residual sum of squares changes by only 19 out of 88,290. Both models will be used going forward.
 
-**Interaction models**
+### Interaction models testing
+
+**Untransformed Model: Interaction**
 
 Next, two interaction terms are tested. The first allows the slope for `p95_max_cpu` to vary by `vm_category`. This is because interactive workloads are high burst and have peaks much higher than their averages, while delay-insensitive workloads run more steadily. The second interaction lets the same slope vary by memory bucket, which is the size factor that remained after selection. Both terms are added to the existing model, and each is tested against its baseline using anova.
 
@@ -610,6 +656,8 @@ BIC(model_both_raw, model_int1_raw, model_int2_raw, model_int3_raw)
 ```
 - Both interactions improve the untransformed model. The category term has an F value of 429.69 with 2 degrees of freedom, and the memory term has an F value of 484.31 with 5 degrees of freedom. Including both terms improves the model further, adding an F value of 285.88 compared to the memory-only model. For the four models, AIC drops from 777230.3 to 774280.8, and BIC drops from 777392.0 to 774509.2. The `model_int3_raw` is the best untransformed model.
 
+**Log model: Interaction**
+
 ```{r model_impro6}
 model_int1_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
                       log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
@@ -643,19 +691,21 @@ BIC(model_both_log, model_int1_log, model_int2_log, model_int3_log)
 
 Model selection was previously conducted on models without interaction terms. Since the inclusion of interaction terms alters the contribution of the remaining variables, the previous results cannot be assumed to apply to the expanded models. Therefore, the backward selection procedure using the BIC penalty is repeated on the best model within each model family.
 
-```{r model_improv7}
+```{r model_improv7, cache = TRUE}
 # Final selection pass with the interactions in place
 sel_final_raw = step(model_int3_raw, direction = "backward",
-                     k = log(nrow(vm_s)))
+                     k = log(nrow(vm_s)), trace = FALSE)
 formula(sel_final_raw)
 
 sel_final_log = step(model_int3_log, direction = "backward",
-                     k = log(nrow(vm_s)))
+                     k = log(nrow(vm_s)), trace = FALSE)
 formula(sel_final_log)
 ```
 - A final backward elimination step using the BIC penalty did not remove any variables from either interaction model, resulting in both selected formulas remaining identical to their initial specifications. This outcome contrasts with previous results, where the BIC criterion removed vm_virtual_core_count_bucket from the logged model prior to the inclusion of any interaction terms. After adding the memory interaction, the core factor retains its parameters, leading to the retention of both size factors in the final models.
 
-**No Core or No Memory models**
+### No Core or No Memory models
+
+**Untransformed Model: No Cores or Memory**
 
 We tested whether removing variables would improve the model, based on findings from our exploratory analysis. The cross-tabulation revealed that core count and memory size are nearly nested, since only 10 out of 30 possible combinations are present. This suggests that one of these size factors might be redundant. We removed each variable in turn and compared the results to the model with both variables, using AIC, BIC, and a nested F-test.
 
@@ -676,6 +726,8 @@ anova(model_raw_no_core, model_both_raw)
 anova(model_raw_no_memory, model_both_raw)
 ```
 - If either size factor is removed, the untransformed model performs worse. When the core buckets are dropped, the AIC increases from 777230.3 to 779440.0. Dropping the memory buckets raises the AIC to 777885.1. The BIC results show the same ranking. Both nested F tests reject the null hypothesis, with values of 746.69 on 3 degrees of freedom for the core factor and 166.24 on 4 for memory. Since neither factor is redundant, both are kept in the model.
+
+**Log Models: No Cores or Memory**
 
 ```{r model_improv9}
 model_log_no_core = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) 
@@ -727,7 +779,9 @@ anova(model_int3_log_clean, model_int3_log)
 ```
 - Excluding the core buckets from the final logged model results in inferior performance according to both criteria, with AIC increasing from 246828.1 to 247213.8 and BIC from 247056.4 to 247413.5. The nested F test yields a value of 130.79 with 3 degrees of freedom. Prior to the inclusion of interaction terms, the same test produced a value of 7.19, and BIC favored the more parsimonious model. Consequently, the core factor is retained, along with the aliased memory level.
 
-**Model Without Observed CPU Workload**
+### Model Without Observed CPU Workload
+
+**Untransformed Model: No Observed 95CPU **
 
 The motivating question was framed as explaining utilization rather than forecasting it, because `p95_max_cpu` is measured over the same window as the response. This section quantifies what that framing costs. Two reduced models are fitted. The first removes `p95_max_cpu` along with its squared term and both of its interactions, leaving configuration and lifetime. The second also removes lifetime_hrs, which is derived from the deletion timestamp and is therefore unknown when a machine is provisioned. What remains is the information a capacity planner actually has in advance. The reduced models serve solely to quantify the loss of fit. The aliased memory level does not influence the residual sum of squares or the F-tests; therefore, no adjustment is required.
 
@@ -754,6 +808,8 @@ c(int3_raw   = summary(model_int3_raw)$adj.r.squared,
 ```
 - When `p95_max_cpu` and its nine related terms are removed, the adjusted R² drops from 0.6174 to 0.1380, with an F value of 13,923 on 9 degrees of freedom. If lifetime_hrs is also removed, the adjusted R2 falls slightly further to 0.1337, a change of less than half a percentage point, even though the F value is 507.49. The AIC increases from 774280.8 to 856010.3 across these three models. This shows that configuration by itself explains very little of the variation in average CPU.
 
+**Log Model: No Observed 95CPU **
+
 ```{r model_improv13}
 model_nop95_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
                        log(count_vm_created) + vm_category +
@@ -778,11 +834,11 @@ c(int3_log   = summary(model_int3_log)$adj.r.squared,
 ```
 - This pattern is even more pronounced in the logged family. When `p95_max_cpu` and its nine terms are removed, the adjusted R2 drops from 0.8542 to 0.3138, with an F value of 41,195. If lifetime_hrs is also removed, the adjusted R2 decreases slightly to 0.3067. The AIC goes up from 246828.1 to 402771.8. The deploy-time model explains about 31 percent of the variation, which is more than twice as much as the untransformed version.
 
-**CV Comparison**
+### CV Comparison
 
-We repeat cross-validation to compare all models on the same scale. There are seven models: the two baseline models from Step 4, the two final models, a version of the final logged model without the core buckets, and the two deploy-time models. Each model uses the same fold assignment as before. We exponentiate the logged predictions so that errors are shown in CPU percentage points. This is the only comparison in the project that works across both response scales.
+We run cross-validation again to compare all models on the same scale. There are seven models: two baseline models from Step 4, two final models, a version of the final logged model without the core buckets, and two deploy-time models. Each model uses the same fold assignment as before. We exponentiate the logged predictions so that errors are shown in CPU percentage points. When we exponentiate a logged prediction, it estimates the median instead of the mean. This means root mean squared error slightly favors the untransformed model, while mean absolute error is the right measure for a median prediction. We report both metrics. This is the only comparison in the project that works for both response scales.
 
-```{r model_improv14}
+```{r model_improv14, cache = TRUE}
 # Same seed and fold assignment as the Step 4 cross-validation, so the two are comparable
 set.seed(420)
 folds = sample(rep(1:10, length.out = nrow(vm_s)))
@@ -866,13 +922,144 @@ min(exp(fitted(model_int3_log)))
 
 
 ## Best Choice
-6. Choose a best (final) model. Analyze this specific model in depth addressing the following:
+**6. Choose a best (final) model.** Analyze this specific model in depth addressing the following:
 - Show all the relevant figures/tables/plots that lead you from your initial model to the final model. There is no need to show the same for any methods leading you to a dead-end
 - Explain the results of this model in detail, including diagnostics. Show any relevant plots. How are the predictors related to the response? How well does it perform (using statistical justification).
 - Discuss results of statistical tests both within the model and any tests you may have used to help select this model versus others
 - Any other metrics you may have used to arrive at this model.
 - Optional: Was there a second appropriate model that could also be considered ‘best’? There may or may not be.
 
+**Final Model Diagnostics and Selection**
+
+In the last step, we narrowed it down to two candidates, each excelling on a different measure. To decide between them, we need to check if the regression assumptions hold. We'll use the same diagnostics as in Step 4 and apply them to both final models. For the Q-Q plots, we'll use the same seed and a sample of 5,000 residuals so we can compare them directly with the Step 4 results. The fitted-versus-residual plots will use the entire sample.
+
+```{r BC_1}
+set.seed(420)
+qq_raw3 = sample(resid(model_int3_raw), 5000)
+qq_log3 = sample(resid(model_int3_log), 5000)
+
+par(mfrow = c(2, 2))
+
+plot(fitted(model_int3_raw), resid(model_int3_raw), pch = 16, cex = 0.4,
+     col = rgb(0.73, 0.46, 0.09, 0.10),
+     xlab = "Fitted", ylab = "Residuals",
+     main = "Final untransformed: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+qqnorm(qq_raw3, pch = 16, cex = 0.5, col = rgb(0.73, 0.46, 0.09, 0.35),
+       main = "Final untransformed: Normal Q-Q")
+qqline(qq_raw3, lwd = 2)
+
+plot(fitted(model_int3_log), resid(model_int3_log), pch = 16, cex = 0.4,
+     col = rgb(0.33, 0.23, 0.72, 0.10),
+     xlab = "Fitted", ylab = "Residuals",
+     main = "Final logged: Fitted vs Residuals")
+abline(h = 0, lwd = 2)
+
+
+qqnorm(qq_log3, pch = 16, cex = 0.5, col = rgb(0.33, 0.23, 0.72, 0.35),
+       main = "Final logged: Normal Q-Q")
+qqline(qq_log3, lwd = 2)
+
+par(mfrow = c(1, 1))
+
+```
+- The two models differ in diagnostic tests. The untransformed model still shows a strong fan-shaped pattern in its residuals and clear departures from normality in its Q-Q plot, indicating non-constant variance and lack of normality. Even after Step 5 improved its RMSE, these issues persist. The logged model has more evenly spread residuals and a Q-Q plot that mostly follows the reference line, with only moderate tail deviations. Thus, the logged model better fits the assumptions of multiple linear regression.
+
+Cross-validation showed the untransformed model had a better RMSE (11.62 vs. 12.66), but the logged model had a lower MAE (7.63 vs. 7.72). The untransformed model produced 5,553 impossible negative CPU values, while the logged model’s predictions stayed positive. Considering predictive performance, diagnostics, and valid fitted values, the logged interaction model was chosen as the final model. However, if RMSE is the only concern, the untransformed interaction model is still a reasonable choice.
+
+**Final Model Comparison**
+
+The table below shows how the two final candidate models compare based on the key criteria used for the final selection. Cross-validated RMSE and MAE are reported on the original CPU-percentage scale, so you can directly compare the untransformed and logged models. The table also highlights the main differences in fitted values and residual diagnostics between the two candidates.
+
+```{r BC_2}
+final_compare = data.frame(
+  Criterion = c("Cross-validated RMSE (CPU points)",
+                "Cross-validated MAE (CPU points)",
+                "Negative fitted values",
+                "Constant variance",
+                "Normal Q-Q"),
+
+  Untransformed = c(round(sqrt(mean(se_raw_int3)), 4),
+                    round(mean(ae_raw_int3), 4),
+                    sum(fitted(model_int3_raw) < 0),
+                    "wedge shaped",
+                    "S curve with heavy tails"),
+
+  Logged = c(round(sqrt(mean(se_log_int3)), 4),
+             round(mean(ae_log_int3), 4),
+             0,
+             "even band",
+             "close to the line")
+)
+
+knitr::kable(final_compare,
+             caption = "Comparison of the two final models")
+
+```
+
+- The untransformed model had the lowest RMSE at 11.62, while the logged model’s RMSE was 12.66. The logged model, however, had a slightly lower MAE (7.63 compared to 7.72). The untransformed model produced 5,553 negative fitted CPU values and showed clear signs of non-normality and a wedge-shaped residual pattern. In contrast, the logged model avoided negative values, had more evenly spread residuals, and its Q-Q plot was closer to normal. Although the untransformed model performed better on RMSE, the logged model better meets the assumptions of linear regression and gives more realistic predictions.
+
+
+**Final Choice**
+
+After reviewing the results, I chose the logged interaction model (`model_int3_log`) as the final model. Its cross-validated RMSE is 12.66, which is about 1.05 CPU percentage points higher than the untransformed model's RMSE of 11.62. However, it has the lowest MAE, produces only positive fitted values, and has much better residual diagnostics. The untransformed model could still be used if minimizing RMSE is most important, but its issues with heteroskedasticity, non-normal residuals, and negative fitted values make it less suitable as the final linear regression model.
+
+```{r BV_3}
+summary(model_int3_log)
+```
+
+- We take a closer look at the selected model below. Since it includes a quadratic term and interactions with `p95_max_cpu`, we cannot always interpret each coefficient on its own. The effect of p95_max_cpu depends on its value and also differs between VM categories and memory-size groups, so we interpret the model terms together.
+
+**How the predictors relate to the response**
+
+Because the response is logged, a coefficient of b means average CPU utilization is multiplied by e raised to b. For the three logged predictors it is easier to read the effect of doubling, which multiplies the response by 2 raised to the coefficient.
+
+Doubling a machine's lifetime is associated with about 3.2 percent lower average CPU utilization. Doubling the size of its deployment is associated with about 9.3 percent higher utilization, while doubling the number of machines its subscription has created is associated with about 9.4 percent lower utilization. The two size measures therefore point in opposite directions, which is why both survived selection despite a correlation of 0.626. A machine in a large deployment tends to be busier, but a machine belonging to a customer who has created many machines tends to be less busy, which matches the idle fleets found during exploratory analysis.
+
+The quadratic term is strongly negative at −4.615e−04 with a t statistic of −144.5, so the relationship with `p95_max_cpu` is concave. The fitted effect rises steeply from zero and turns over near 63 percent peak utilization, matching the curved panel seen in exploratory analysis. Both interactions are highly significant, so this curve sits at a different height and slope for each workload category and each memory size rather than being shared by every machine.
+
+Three coefficients are not significant: the Interactive category at 0.0673 and the 4 and 24 core levels at 0.7937 and 0.5786. These are main effects in a model containing interactions, so each describes a machine whose 95th-percentile CPU is zero. That is not a typical machine, and the matching interaction terms are all highly significant, so these predictors do contribute across the observed range.
+
+One coefficient deserves caution. The estimate for `log(lifetime_hrs)` is negative here but was positive in the Step 4 logged model. `vm_category` acts as a marker for long-lived machines, correlating with logged lifetime at −0.760, so lifetime and category share information and their individual coefficients shift depending on what else is in the model. The overall fit is unaffected, but single coefficients should be read with that in mind.
+
+
+**Statistical tests used to select the model**
+
+The final logged model was highly significant, with an F-statistic of 26,640 and a p-value less than 2.2e-16. I used ANOVA F-tests to compare nested models, and AIC and BIC for non-nested comparisons and backward selection. Cross-validation then compared the logged and untransformed models using the same CPU-percentage scale.
+
+AIC and BIC disagreed once about keeping the core-count factor, but after adding the interaction terms, both supported keeping it. The F-statistic for this factor also rose from 7.19 to 130.79.
+
+**Second appropriate model**
+The untransformed interaction model (`model_int3_raw`) is a good second option because it had the lowest cross-validated RMSE at 11.62, compared to 12.66 for the logged model. However, it still showed nonconstant variance, poor Q-Q plots, and 5,553 negative fitted CPU values. The logged model had better diagnostics, no negative fitted values, and a slightly lower MAE, so it was chosen as the final model.
+
+## Conclusion
+
+**7. Write a Conclusion section.** This should be a bird’s eye view discussion about your final model and how it relates to your dataset. Here are some ideas to get you started, but your conclusion should include your thoughts and reflection on your project. Example things to talk about:<br>
+
+- What did you think of your model? How well did it perform (talk about it using your statistical knowledge to explain to a friend) How certain are you that a linear model is valid here?
+
+- What are the limitations of your model. What issues are there and how serious do you think they are? Could consider:
+
+  - Relationships/co-linearity between predictors
+
+  - Any unusual observations from diagnostics? Should you keep them in or re-fit the model without them? (If you re-fit the model, that could be an example of where you have two final models.)
+
+  - Is the sample size sufficient for the complexity of your model
+
+  - Anything else you can think of
+
+
+
+The final model explains about 85 percent of the variation in logged average CPU utilization. Its cross-validated mean absolute error is about 7.6 CPU percentage points. With a sample mean utilization of 15.9 percent, the model gives useful insights, though it is not precise enough to predict CPU usage for each machine. It is more helpful for finding characteristics linked to higher or lower CPU utilization.
+
+Linear regression works much better on the logged response than on the base CPU scale. The untransformed model had strong nonconstant variance and large departures from normality, but the logged model lessened these issues. Some residual patterns endure, especially among very low-utilization machines, so the model is improved but not perfect.
+
+The main limitation is that the observations may not be independent. Large groups of VMs come from the same subscriptions, including the near-idle group mentioned earlier. Because of this, standard errors based on independence may be too low, so the reported p-values should be viewed with caution. There is also significant overlap among some predictors. VM category is closely linked to lifetime, and the highest core-count and memory categories are exactly the same, which prevents one coefficient from being estimated. These issues mostly affect how we interpret individual coefficients, not the model's overall predictive performance.
+
+The large sample size also means that very small effects can seem statistically significant. For example, before adding interactions, keeping the core-count factor gave an F-statistic of 7.19 with a very small p-value but just reduced RSS by about 19 out of 88,290. Because of this, model selection used AIC, BIC, cross-validation, and diagnostics as well as statistical significance.
+
+Two features of the data limit what the results describe. Recorded lifetimes are a floor rather than a true value, since about 7 percent of machines were still running when the 30-day trace ended. Other observations were left out because of nonpositive derived lifetimes or missing CPU data, which limits how widely the results can be applied. Most importantly, `p95_max_cpu`, the strongest predictor, is measured over the same period as average CPU utilization. When the model only uses information available before observing CPU behavior, the cross-validated MAE rises from about 7.6 to 13.1 CPU percentage points. This means the final model is better at analyzing observed CPU usage than predicting usage for a new VM.
 
 ## Reference
 
@@ -885,7 +1072,9 @@ GeeksforGeeks. (2026, April 28). Data cleaning. GeeksforGeeks. https://www.geeks
 
 GeeksforGeeks. (2026, February 21). Data cleaning in R. GeeksforGeeks. https://www.geeksforgeeks.org/r-language/data-cleaning-in-r/ <br>
 
-Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (n.d.). Joins. In R for data science (2nd ed.). https://r4ds.hadley.nz/joins.html 
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (n.d.). Joins. In R for data science (2nd ed.). https://r4ds.hadley.nz/joins.html <br>
+
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (n.d.). Exploratory data analysis. In R for data science (2nd ed.). https://r4ds.hadley.nz/EDA.html
 
 Microsoft Azure. (2019). *AzurePublicDataset: Microsoft Azure traces* (Version 2) [Data set]. GitHub. https://github.com/Azure/AzurePublicDataset
 .
