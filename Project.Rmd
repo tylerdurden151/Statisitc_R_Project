@@ -573,6 +573,8 @@ anova(sel_bic_log, model_both_log)
 ```
 - AIC kept all 17 coefficients, while BIC removed `vm_virtual_core_count_bucket` and kept 13, reducing BIC from 271507.7 to 271494.8. Removing this variable affects three estimable parameters instead of four because the memory level becomes estimable when the core factor is removed. The F-test still supports keeping the variable, with a value of 7.19 and a p-value of 7.974e-05, although the residual sum of squares changes by only 19 out of 88,290. Both models will be used going forward.
 
+**Interaction models**
+
 Next, two interaction terms are tested. The first allows the slope for `p95_max_cpu` to vary by `vm_category`. This is because interactive workloads are high burst and have peaks much higher than their averages, while delay-insensitive workloads run more steadily. The second interaction lets the same slope vary by memory bucket, which is the size factor that remained after selection. Both terms are added to the existing model, and each is tested against its baseline using anova.
 
 ```{r model_impov5}
@@ -653,6 +655,10 @@ formula(sel_final_log)
 ```
 - A final backward elimination step using the BIC penalty did not remove any variables from either interaction model, resulting in both selected formulas remaining identical to their initial specifications. This outcome contrasts with previous results, where the BIC criterion removed vm_virtual_core_count_bucket from the logged model prior to the inclusion of any interaction terms. After adding the memory interaction, the core factor retains its parameters, leading to the retention of both size factors in the final models.
 
+**No Core or No Memory models**
+
+We tested whether removing variables would improve the model, based on findings from our exploratory analysis. The cross-tabulation revealed that core count and memory size are nearly nested, since only 10 out of 30 possible combinations are present. This suggests that one of these size factors might be redundant. We removed each variable in turn and compared the results to the model with both variables, using AIC, BIC, and a nested F-test.
+
 ```{r model_improv8}
 model_raw_no_core = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
                     log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
@@ -690,7 +696,24 @@ anova(model_log_no_memory, model_both_log)
 ```
 - The two criteria disagree in the logged family. AIC prefers keeping both factors at 271346.0, versus 271361.6 without the core buckets, while BIC prefers dropping them at 271494.8, versus 271507.7. Removing the memory buckets is far worse under either criterion, at 276329.4 and 276453.1 with an F of 1279.3 on 4 degrees of freedom. This reverses the untransformed family, where the core factor mattered more.
 
-```{r}
+The removal test described above was done before adding interaction terms. Since adding an interaction changes how the other terms work, we repeated the same test on the final model in each group. We dropped the core factor from the interaction model and compared the results in the same way.
+```{r model_improv10}
+
+model_int3_raw_clean = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
+                            log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
+                              vm_category + vm_memory_gb_bucket +
+                                p95_max_cpu:vm_category +
+                                  p95_max_cpu:vm_memory_gb_bucket,
+                          data = vm_s)
+
+AIC(model_int3_raw, model_int3_raw_clean)
+BIC(model_int3_raw, model_int3_raw_clean)
+
+anova(model_int3_raw_clean, model_int3_raw)
+```
+- When we removed the core buckets from the final untransformed model, the results were much worse. The AIC increased from 774280.8 to 776999.2, and the BIC went from 774509.2 to 777199.0. The nested F test gave 920.41 on 3 degrees of freedom, and the residual sum of squares rose from 13,488,889 to 13,861,432. This cost is much higher than in the logged family. As a result, we kept both size factors in both final models.
+
+```{r model_improv11}
 model_int3_log_clean = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size)
                           + log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2)
                           + vm_category + vm_memory_gb_bucket
@@ -702,6 +725,153 @@ BIC(model_int3_log, model_int3_log_clean)
 
 anova(model_int3_log_clean, model_int3_log)
 ```
+- Excluding the core buckets from the final logged model results in inferior performance according to both criteria, with AIC increasing from 246828.1 to 247213.8 and BIC from 247056.4 to 247413.5. The nested F test yields a value of 130.79 with 3 degrees of freedom. Prior to the inclusion of interaction terms, the same test produced a value of 7.19, and BIC favored the more parsimonious model. Consequently, the core factor is retained, along with the aliased memory level.
+
+**Model Without Observed CPU Workload**
+
+The motivating question was framed as explaining utilization rather than forecasting it, because `p95_max_cpu` is measured over the same window as the response. This section quantifies what that framing costs. Two reduced models are fitted. The first removes `p95_max_cpu` along with its squared term and both of its interactions, leaving configuration and lifetime. The second also removes lifetime_hrs, which is derived from the deletion timestamp and is therefore unknown when a machine is provisioned. What remains is the information a capacity planner actually has in advance. The reduced models serve solely to quantify the loss of fit. The aliased memory level does not influence the residual sum of squares or the F-tests; therefore, no adjustment is required.
+
+```{r model_improv12}
+model_nop95_raw = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
+                       log(count_vm_created) + vm_category +
+                         vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+                     data = vm_s)
+
+model_deploy_raw = lm(avg_cpu ~ log(deployment_size) + log(count_vm_created) +
+                        vm_category + vm_virtual_core_count_bucket +
+                          vm_memory_gb_bucket,
+                      data = vm_s)
+
+anova(model_nop95_raw, model_int3_raw)
+anova(model_deploy_raw, model_nop95_raw)
+
+AIC(model_int3_raw, model_nop95_raw, model_deploy_raw)
+BIC(model_int3_raw, model_nop95_raw, model_deploy_raw)
+
+c(int3_raw   = summary(model_int3_raw)$adj.r.squared,
+  nop95_raw  = summary(model_nop95_raw)$adj.r.squared,
+  deploy_raw = summary(model_deploy_raw)$adj.r.squared)
+```
+- When `p95_max_cpu` and its nine related terms are removed, the adjusted R² drops from 0.6174 to 0.1380, with an F value of 13,923 on 9 degrees of freedom. If lifetime_hrs is also removed, the adjusted R2 falls slightly further to 0.1337, a change of less than half a percentage point, even though the F value is 507.49. The AIC increases from 774280.8 to 856010.3 across these three models. This shows that configuration by itself explains very little of the variation in average CPU.
+
+```{r model_improv13}
+model_nop95_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
+                       log(count_vm_created) + vm_category +
+                         vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+                     data = vm_s)
+
+model_deploy_log = lm(log(avg_cpu) ~ log(deployment_size) +
+                        log(count_vm_created) + vm_category +
+                          vm_virtual_core_count_bucket + vm_memory_gb_bucket,
+                      data = vm_s)
+
+anova(model_nop95_log, model_int3_log)
+anova(model_deploy_log, model_nop95_log)
+
+AIC(model_int3_log, model_nop95_log, model_deploy_log)
+BIC(model_int3_log, model_nop95_log, model_deploy_log)
+
+c(int3_log   = summary(model_int3_log)$adj.r.squared,
+  nop95_log  = summary(model_nop95_log)$adj.r.squared,
+  deploy_log = summary(model_deploy_log)$adj.r.squared)
+
+```
+- This pattern is even more pronounced in the logged family. When `p95_max_cpu` and its nine terms are removed, the adjusted R2 drops from 0.8542 to 0.3138, with an F value of 41,195. If lifetime_hrs is also removed, the adjusted R2 decreases slightly to 0.3067. The AIC goes up from 246828.1 to 402771.8. The deploy-time model explains about 31 percent of the variation, which is more than twice as much as the untransformed version.
+
+**CV Comparison**
+
+We repeat cross-validation to compare all models on the same scale. There are seven models: the two baseline models from Step 4, the two final models, a version of the final logged model without the core buckets, and the two deploy-time models. Each model uses the same fold assignment as before. We exponentiate the logged predictions so that errors are shown in CPU percentage points. This is the only comparison in the project that works across both response scales.
+
+```{r model_improv14}
+# Same seed and fold assignment as the Step 4 cross-validation, so the two are comparable
+set.seed(420)
+folds = sample(rep(1:10, length.out = nrow(vm_s)))
+
+se_raw_full  = numeric(0)
+se_log_full  = numeric(0)
+se_raw_int3  = numeric(0)
+se_log_int3  = numeric(0)
+se_log_clean = numeric(0)
+se_raw_dep   = numeric(0)
+se_log_dep   = numeric(0)
+
+ae_raw_full  = numeric(0)
+ae_log_full  = numeric(0)
+ae_raw_int3  = numeric(0)
+ae_log_int3  = numeric(0)
+ae_log_clean = numeric(0)
+ae_raw_dep   = numeric(0)
+ae_log_dep   = numeric(0)
+
+for (k in 1:10) {
+  train_k = vm_s[folds != k, ]
+  test_k  = vm_s[folds == k, ]
+
+  fit_raw_full  = lm(formula(model_raw),            data = train_k)
+  fit_log_full  = lm(formula(model_log),            data = train_k)
+  fit_raw_int3  = lm(formula(model_int3_raw),       data = train_k)
+  fit_log_int3  = lm(formula(model_int3_log),       data = train_k)
+  fit_log_clean = lm(formula(model_int3_log_clean), data = train_k)
+  fit_raw_dep   = lm(formula(model_deploy_raw),     data = train_k)
+  fit_log_dep   = lm(formula(model_deploy_log),     data = train_k)
+
+  # Log predictions are exponentiated so every model is scored in CPU percentage points
+  p_raw_full  = predict(fit_raw_full, newdata = test_k)
+  p_log_full  = exp(predict(fit_log_full, newdata = test_k))
+  p_raw_int3  = predict(fit_raw_int3, newdata = test_k)
+  p_log_int3  = exp(predict(fit_log_int3, newdata = test_k))
+  p_log_clean = exp(predict(fit_log_clean, newdata = test_k))
+  p_raw_dep   = predict(fit_raw_dep, newdata = test_k)
+  p_log_dep   = exp(predict(fit_log_dep, newdata = test_k))
+
+  se_raw_full  = c(se_raw_full,  (test_k$avg_cpu - p_raw_full)^2)
+  se_log_full  = c(se_log_full,  (test_k$avg_cpu - p_log_full)^2)
+  se_raw_int3  = c(se_raw_int3,  (test_k$avg_cpu - p_raw_int3)^2)
+  se_log_int3  = c(se_log_int3,  (test_k$avg_cpu - p_log_int3)^2)
+  se_log_clean = c(se_log_clean, (test_k$avg_cpu - p_log_clean)^2)
+  se_raw_dep   = c(se_raw_dep,   (test_k$avg_cpu - p_raw_dep)^2)
+  se_log_dep   = c(se_log_dep,   (test_k$avg_cpu - p_log_dep)^2)
+
+  ae_raw_full  = c(ae_raw_full,  abs(test_k$avg_cpu - p_raw_full))
+  ae_log_full  = c(ae_log_full,  abs(test_k$avg_cpu - p_log_full))
+  ae_raw_int3  = c(ae_raw_int3,  abs(test_k$avg_cpu - p_raw_int3))
+  ae_log_int3  = c(ae_log_int3,  abs(test_k$avg_cpu - p_log_int3))
+  ae_log_clean = c(ae_log_clean, abs(test_k$avg_cpu - p_log_clean))
+  ae_raw_dep   = c(ae_raw_dep,   abs(test_k$avg_cpu - p_raw_dep))
+  ae_log_dep   = c(ae_log_dep,   abs(test_k$avg_cpu - p_log_dep))
+}
+
+c(rmse_raw_full  = sqrt(mean(se_raw_full)),
+  rmse_log_full  = sqrt(mean(se_log_full)),
+  rmse_raw_int3  = sqrt(mean(se_raw_int3)),
+  rmse_log_int3  = sqrt(mean(se_log_int3)),
+  rmse_log_clean = sqrt(mean(se_log_clean)),
+  rmse_raw_dep   = sqrt(mean(se_raw_dep)),
+  rmse_log_dep   = sqrt(mean(se_log_dep)))
+
+c(mae_raw_full  = mean(ae_raw_full),
+  mae_log_full  = mean(ae_log_full),
+  mae_raw_int3  = mean(ae_raw_int3),
+  mae_log_int3  = mean(ae_log_int3),
+  mae_log_clean = mean(ae_log_clean),
+  mae_raw_dep   = mean(ae_raw_dep),
+  mae_log_dep   = mean(ae_log_dep))
+
+# In-sample fitted values from the full-data fits
+sum(fitted(model_int3_raw) < 0)
+min(fitted(model_int3_raw))
+min(exp(fitted(model_int3_log)))
+```
+- Cross-validation showed that the improvements made in Step 5 also helped the model predict new data more accurately. The untransformed interaction model had the lowest RMSE at 11.62 percentage points, compared to 12.39 for the original version. The logged interaction model had a slightly higher RMSE of 12.66, but it achieved the lowest MAE at 7.63. When the core-count factor was removed from the logged interaction model, both measures got a bit worse, so it made sense to keep it. The reduced pre-workload models did much worse, with RMSE values of 17.48 and 21.33. Even though the improved raw model had the best RMSE, it still gave 5,553 negative fitted values, while the logged model only produced positive predictions after back-transformation.
+
+
+## Best Choice
+6. Choose a best (final) model. Analyze this specific model in depth addressing the following:
+- Show all the relevant figures/tables/plots that lead you from your initial model to the final model. There is no need to show the same for any methods leading you to a dead-end
+- Explain the results of this model in detail, including diagnostics. Show any relevant plots. How are the predictors related to the response? How well does it perform (using statistical justification).
+- Discuss results of statistical tests both within the model and any tests you may have used to help select this model versus others
+- Any other metrics you may have used to arrive at this model.
+- Optional: Was there a second appropriate model that could also be considered ‘best’? There may or may not be.
 
 
 ## Reference
