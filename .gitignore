@@ -1,8 +1,13 @@
-*.csv
-*.csv.gz
-*.zip
-*.parquet
-*.rds
-.Rproj.user
+# RStudio
+.Rproj.user/
+.Rhistory
 .RData
+.Ruserdata
+
+# macOS
+.DS_Store
+
+# R Markdown cache
 *_cache/
+# Dataset files
+*.csv
