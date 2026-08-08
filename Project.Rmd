@@ -446,8 +446,11 @@ sum(fitted(model_raw) < 0)
 min(fitted(model_raw))
 min(exp(fitted(model_log)))
 ```
+- The untransformed model had lower cross-validated prediction errors on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In comparison, the logged model had higher errors of 18.27 and 10.16. However, the untransformed model produced 21,751 negative fitted values, with a minimum of −21.73%, which does not make sense for CPU utilization. The logged model only produced positive fitted values, with a minimum of 0.124%.
 
-```{r full_diag}
+We now check whether the two models satisfy the regression assumptions. Residuals are plotted against fitted values to look for constant variance, and a sample of 5,000 residuals is used for the Q-Q plots so the points remain readable. Variance inflation factors are then computed for both models. The memory factor is dropped from both VIF fits because its top level is aliased, which prevents `vif()` from running; the analyzed models are unchanged.
+
+```{r full_diag, message = FALSE}
 set.seed(420)
 qq_raw = sample(resid(model_raw), 5000)
 qq_log = sample(resid(model_log), 5000)
@@ -486,7 +489,7 @@ vif(lm(log(avg_cpu) ~ log(lifetime_hrs) + deployment_size + count_vm_created +
          p95_max_cpu + vm_category + vm_virtual_core_count_bucket,
        data = vm_s))
 ```
-- The untransformed model had lower cross-validated prediction errors on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In comparison, the logged model had higher errors of 18.27 and 10.16. However, the untransformed model produced 21,751 negative fitted values, with a minimum of −21.73%, which does not make sense for CPU utilization. The logged model only produced positive fitted values, with a minimum of 0.124%, and its residual diagnostics were much better. Since the raw model predicts more accurately but the logged model better meets regression assumptions and keeps responses within valid bounds, both models will be considered further in Step 5.
+- The untransformed residuals spread out in a wedge shape, and their Q-Q plot moves away from the line at both ends. The logged residuals are spread more evenly and follow the line closely. The two highest VIFs, `lifetime_hrs` and `vm_category` Unknown, are 12.79 and 13.17 without logging but drop to 2.66 and 3.27 after logging. Since the untransformed model predicts more accurately while the logged model better meets the regression assumptions, both models will be considered further in Step 5.
 
 ## Model Improvement
 
@@ -623,7 +626,7 @@ anova(sel_bic_log, model_both_log)
 
 Next, two interaction terms are tested. The first allows the slope for `p95_max_cpu` to vary by `vm_category`. This is because interactive workloads are high burst and have peaks much higher than their averages, while delay-insensitive workloads run more steadily. The second interaction lets the same slope vary by memory bucket, which is the size factor that remained after selection. Both terms are added to the existing model, and each is tested against its baseline using anova.
 
-```{r model_impov5}
+```{r model_improv5}
 # Does the slope on p95_max_cpu depend on the workload category?
 model_int1_raw = lm(avg_cpu ~ lifetime_hrs + log(deployment_size) +
                       log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
@@ -658,7 +661,7 @@ BIC(model_both_raw, model_int1_raw, model_int2_raw, model_int3_raw)
 
 **Log model: Interaction**
 
-```{r model_impro6}
+```{r model_improv6}
 model_int1_log = lm(log(avg_cpu) ~ log(lifetime_hrs) + log(deployment_size) +
                       log(count_vm_created) + p95_max_cpu + I(p95_max_cpu^2) +
                         vm_category + vm_virtual_core_count_bucket +
@@ -1005,7 +1008,7 @@ knitr::kable(final_compare,
 
 After reviewing the results, I chose the logged interaction model (`model_int3_log`) as the final model. Its cross-validated RMSE is 12.66, which is about 1.05 CPU percentage points higher than the untransformed model's RMSE of 11.62. However, it has the lowest MAE, produces only positive fitted values, and has much better residual diagnostics. The untransformed model could still be used if minimizing RMSE is most important, but its issues with heteroskedasticity, non-normal residuals, and negative fitted values make it less suitable as the final linear regression model.
 
-```{r BV_3}
+```{r BC_3}
 summary(model_int3_log)
 ```
 

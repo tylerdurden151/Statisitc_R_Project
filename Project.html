@@ -885,7 +885,7 @@ calculation errors and analysis failures.</p>
 ##   ..   vm_virtual_core_count_bucket = col_character(),
 ##   ..   vm_memory_gb_bucket = col_character()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x9befc4050&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xbd793c760&gt;</code></pre>
 <div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">str</span>(deployments)</span></code></pre></div>
 <pre><code>## spc_tbl_ [33,205 × 2] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ deployment_id  : chr [1:33205] &quot;+EZ/AWPlMyGxKY9bSsXYV+nf3hgJLlR7kNJPNNJDerKjM3P3NIjsmoIBcySwoQwPj8fnC+cxTPRCj5oX6YlU0g==&quot; &quot;+ZraIDUNaWYDZMBiBtZm7xSjr+j3zcHGjup1+wyKxHF+kd4ZJ+xGh63XP9xhIFdDOZvgjrAcbXKKX4XyO6UTew==&quot; &quot;/+3IQ9csEUWlX/OR5lHSiUh+EH54WfI9nfpjniqCk/cQigWzRjzDzKD/f63+HMV5G0VDHlis8CuqAm+LSF6eYQ==&quot; &quot;/5mEvsIGOul7DM6xGef5rE1u0TZg4N7dkSmotRO1D87M8iJcI5/b0hP5ix1pNNBrlGjo5V65yplgIyB+cNSOwg==&quot; ...
@@ -895,7 +895,7 @@ calculation errors and analysis failures.</p>
 ##   ..   deployment_id = col_character(),
 ##   ..   deployment_size = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x9befc4180&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xbdd252010&gt;</code></pre>
 <div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">str</span>(subscriptions)</span></code></pre></div>
 <pre><code>## spc_tbl_ [6,687 × 3] (S3: spec_tbl_df/tbl_df/tbl/data.frame)
 ##  $ subscription_id   : chr [1:6687] &quot;/YdjZT4MloSQErgc+pr6xPdxhPDK2DdCHz3v1uYvb+RQPbwdjOnjqeC5cgPPyFT2&quot; &quot;1owRC8fAiTkftDDmemUYdXtzzmnuOoKN1keoqCE0SkllaUvtc8yDMIA7uUAEYACL&quot; &quot;1wYls1fw1ahqoRuYgqTwW1CWwFCA+GhM8bUdE2ZnE3QEUiZrNY5s8obF9J97T2/z&quot; &quot;37GxzuLNVu9neuiSXk/RMGqW2vCOIkF0aSGdIdR5QaMqSjE5/dRPNC/0qrcCYmo0&quot; ...
@@ -907,7 +907,7 @@ calculation errors and analysis failures.</p>
 ##   ..   timestamp_first_vm = col_double(),
 ##   ..   count_vm_created = col_double()
 ##   .. )
-##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0x9befc40e0&gt;</code></pre>
+##  - attr(*, &quot;problems&quot;)=&lt;pointer: 0xbd793c800&gt;</code></pre>
 <ul>
 <li>All columns were imported with their intended types–CPU metrics and
 time stamps as numeric, and the core-count bucket and memory columns as
@@ -1559,6 +1559,22 @@ coefficient changes sign between the two model fits.</li>
 <pre><code>## [1] -21.72847</code></pre>
 <div class="sourceCode" id="cb123"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb123-1"><a href="#cb123-1" tabindex="-1"></a><span class="fu">min</span>(<span class="fu">exp</span>(<span class="fu">fitted</span>(model_log)))</span></code></pre></div>
 <pre><code>## [1] 0.1240604</code></pre>
+<ul>
+<li>The untransformed model had lower cross-validated prediction errors
+on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In
+comparison, the logged model had higher errors of 18.27 and 10.16.
+However, the untransformed model produced 21,751 negative fitted values,
+with a minimum of −21.73%, which does not make sense for CPU
+utilization. The logged model only produced positive fitted values, with
+a minimum of 0.124%.</li>
+</ul>
+<p>We now check whether the two models satisfy the regression
+assumptions. Residuals are plotted against fitted values to look for
+constant variance, and a sample of 5,000 residuals is used for the Q-Q
+plots so the points remain readable. Variance inflation factors are then
+computed for both models. The memory factor is dropped from both VIF
+fits because its top level is aliased, which prevents <code>vif()</code>
+from running; the analyzed models are unchanged.</p>
 <div class="sourceCode" id="cb125"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb125-1"><a href="#cb125-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">420</span>)</span>
 <span id="cb125-2"><a href="#cb125-2" tabindex="-1"></a>qq_raw <span class="ot">=</span> <span class="fu">sample</span>(<span class="fu">resid</span>(model_raw), <span class="dv">5000</span>)</span>
 <span id="cb125-3"><a href="#cb125-3" tabindex="-1"></a>qq_log <span class="ot">=</span> <span class="fu">sample</span>(<span class="fu">resid</span>(model_log), <span class="dv">5000</span>)</span>
@@ -1616,16 +1632,14 @@ coefficient changes sign between the two model fits.</li>
 ##  vm_virtual_core_count_bucket24 vm_virtual_core_count_bucket&gt;24 
 ##                        1.032698                        1.007676</code></pre>
 <ul>
-<li>The untransformed model had lower cross-validated prediction errors
-on the original scale, with an RMSE of 12.39 and an MAE of 8.62. In
-comparison, the logged model had higher errors of 18.27 and 10.16.
-However, the untransformed model produced 21,751 negative fitted values,
-with a minimum of −21.73%, which does not make sense for CPU
-utilization. The logged model only produced positive fitted values, with
-a minimum of 0.124%, and its residual diagnostics were much better.
-Since the raw model predicts more accurately but the logged model better
-meets regression assumptions and keeps responses within valid bounds,
-both models will be considered further in Step 5.</li>
+<li>The untransformed residuals spread out in a wedge shape, and their
+Q-Q plot moves away from the line at both ends. The logged residuals are
+spread more evenly and follow the line closely. The two highest VIFs,
+<code>lifetime_hrs</code> and <code>vm_category</code> Unknown, are
+12.79 and 13.17 without logging but drop to 2.66 and 3.27 after logging.
+Since the untransformed model predicts more accurately while the logged
+model better meets the regression assumptions, both models will be
+considered further in Step 5.</li>
 </ul>
 </div>
 <div id="model-improvement" class="section level2">
